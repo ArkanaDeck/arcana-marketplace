@@ -77,8 +77,8 @@ export const DeckDetailPage: React.FC<DeckDetailPageProps> = ({ listingId, onBac
             {listing.images.length > 0 ? (
                 <div className="listing-image-row deck-detail-images">
                     {listing.images.map((imageUrl, index) => (
-                        <a key={imageUrl} href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open full-resolution image ${index + 1} of ${listing.name}`}>
-                            <img src={imageUrl} alt={`${listing.name} photo ${index + 1}`} className="live-uploaded-img" />
+                        <a key={imageUrl} className="listing-image-frame" href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open full-resolution image ${index + 1} of ${listing.name}`}>
+                            <img src={imageUrl} alt={`${listing.name} photo ${index + 1}`} className="live-uploaded-img object-contain object-center mx-auto block" />
                         </a>
                     ))}
                 </div>
@@ -106,8 +106,8 @@ export const DeckDetailPage: React.FC<DeckDetailPageProps> = ({ listingId, onBac
                 <div className="similar-decks__track">
                     {similarListings.map((similar) => (
                         <a key={similar.id} className="similar-deck-card" href={deckPath(similar.id)}>
-                            <div className="similar-deck-card__image">
-                                {similar.image ? <img src={similar.image} alt={similar.name} loading="lazy" /> : <span className="default-card-emoji">🎴</span>}
+                            <div className="similar-deck-card__image listing-image-frame">
+                                {similar.image ? <img className="object-cover object-center mx-auto block" src={similar.image} alt={similar.name} loading="lazy" /> : <span className="default-card-emoji">🎴</span>}
                             </div>
                             <div className="similar-deck-card__body">
                                 <h3>{similar.name}</h3>

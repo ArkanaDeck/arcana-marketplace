@@ -57,10 +57,15 @@ final class ArkCardsBridgeViewController: CAPBridgeViewController, WKScriptMessa
     }
 
     @objc private func restoreViewportAfterKeyboardHide() {
-        guard isViewLoaded, view.window != nil, let scrollView = bridge?.webView?.scrollView else { return }
+        guard isViewLoaded, view.window != nil, let webView = bridge?.webView else { return }
         // WebKit can leave the outer document zoomed or panned after editing. Keep the inner form's scroll position.
-        if scrollView.zoomScale != scrollView.minimumZoomScale {
-            scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false)
+        if webView.pageZoom != 1 {
+            webView.pageZoom = 1
+        }
+        webView.layoutIfNeeded()
+        let scrollView = webView.scrollView
+        if scrollView.zoomScale != 1 {
+            scrollView.setZoomScale(1, animated: false)
         }
         let origin = CGPoint(x: -scrollView.adjustedContentInset.left, y: -scrollView.adjustedContentInset.top)
         scrollView.setContentOffset(origin, animated: false)

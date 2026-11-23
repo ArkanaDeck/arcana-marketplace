@@ -1553,9 +1553,9 @@ export const MainLayout: React.FC = () => {
                                             {discoveryListings.map((listing) => (
                                                 <div className="mini-listing-card-wrap" key={listing.id}>
                                                     <button type="button" className="mini-listing-card" onClick={() => setViewingListing(listing)}>
-                                                        <div className="mini-listing-image-wrap">
+                                                        <div className="mini-listing-image-wrap listing-image-frame">
                                                             {listing.images[0]
-                                                                ? <img src={listing.images[0]} alt={listing.name} className="mini-listing-image" />
+                                                                ? <img src={listing.images[0]} alt={listing.name} className="mini-listing-image object-cover object-center mx-auto block" />
                                                                 : <span className="mini-listing-placeholder" aria-hidden="true">ARK</span>}
                                                             <PremiumBadge listing={listing} />
                                                         </div>
@@ -1884,8 +1884,8 @@ export const MainLayout: React.FC = () => {
                                 {viewingListing.images.length > 0 ? (
                                     <div className="listing-image-row listing-detail-modal-images">
                                         {viewingListing.images.map((imageUrl, index) => (
-                                            <a key={imageUrl} href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open full-resolution image ${index + 1} of ${viewingListing.name}`}>
-                                                <img src={imageUrl} alt={`${viewingListing.name} photo ${index + 1}`} className="live-uploaded-img" />
+                                            <a key={imageUrl} className="listing-image-frame" href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open full-resolution image ${index + 1} of ${viewingListing.name}`}>
+                                                <img src={imageUrl} alt={`${viewingListing.name} photo ${index + 1}`} className="live-uploaded-img object-contain object-center mx-auto block" />
                                             </a>
                                         ))}
                                     </div>
@@ -2427,8 +2427,8 @@ const ImagePreviewGrid: React.FC<{ previews: string[]; processingCount: number; 
     return (
         <div className="image-preview-grid">
             {previews.map((previewUrl, index) => (
-                <div key={previewUrl} className="image-preview-tile">
-                    <img src={previewUrl} alt={`Selected deck preview ${index + 1}`} className="image-preview-tile__image" />
+                <div key={previewUrl} className="image-preview-tile listing-image-frame">
+                    <img src={previewUrl} alt={`Selected deck preview ${index + 1}`} className="image-preview-tile__image object-cover object-center mx-auto block" />
                     <button type="button" className="image-preview-tile__remove" onClick={() => onRemove(index)} aria-label={`Remove image ${index + 1}`}>✕</button>
                 </div>
             ))}
@@ -2442,9 +2442,9 @@ const ImagePreviewGrid: React.FC<{ previews: string[]; processingCount: number; 
 };
 
 const ImageLightbox: React.FC<{ src: string; alt: string; onClose: () => void }> = ({ src, alt, onClose }) => createPortal(
-    <div className="image-lightbox" role="dialog" aria-modal="true" aria-label="Enlarged listing image" onClick={onClose}>
+    <div className="image-lightbox listing-image-frame" role="dialog" aria-modal="true" aria-label="Enlarged listing image" onClick={onClose}>
         <button type="button" className="image-lightbox__close" aria-label="Close enlarged image" onClick={onClose}>×</button>
-        <img src={src} alt={alt} onClick={(event) => event.stopPropagation()} />
+        <img src={src} alt={alt} className="object-contain object-center mx-auto block" onClick={(event) => event.stopPropagation()} />
     </div>,
     document.body,
 );

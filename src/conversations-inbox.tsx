@@ -55,8 +55,8 @@ export const ConversationsInbox: React.FC<{ onBack: () => void; isNativeApp: boo
                 {conversations.map((conversation) => <li key={conversation.id}>
                     <a className="conversation-row" href={`/messages?chatId=${encodeURIComponent(conversation.id)}`}>
                         {conversation.listingImage
-                            ? <img className="conversation-row__image" src={conversation.listingImage} alt="" loading="lazy" />
-                            : <span className="conversation-row__image conversation-row__placeholder" aria-hidden="true">ARK</span>}
+                            ? <span className="conversation-row__image listing-image-frame"><img className="w-full h-full object-cover object-center mx-auto block" src={conversation.listingImage} alt="" loading="lazy" /></span>
+                            : <span className="conversation-row__image conversation-row__placeholder listing-image-frame" aria-hidden="true">ARK</span>}
                         <div className="conversation-row__details">
                             <strong>{conversation.otherUserName}</strong>
                             <span className="conversation-row__listing">{conversation.listingTitle}</span>

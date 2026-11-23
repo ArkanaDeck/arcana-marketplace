@@ -56,12 +56,39 @@ select {
     width: 100%;
 }
 
+.h-full {
+    height: 100%;
+}
+
 .h-48 {
     height: 12rem;
 }
 
 .object-cover {
     object-fit: cover;
+}
+
+.object-contain {
+    object-fit: contain;
+}
+
+.object-center {
+    object-position: center;
+}
+
+.mx-auto {
+    margin-inline: auto;
+}
+
+.block {
+    display: block;
+}
+
+.listing-image-frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 
 .visually-hidden {
@@ -1527,11 +1554,7 @@ label.field-error .field-error-text {
 .product-image-box {
     width: 100%;
     height: 220px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     background-color: #f3f4f6;
-    overflow: hidden;
 }
 
 .product-image-box--carousel {
@@ -1568,18 +1591,6 @@ label.field-error .field-error-text {
 
 .listing-carousel__image .h-full {
     height: 100%;
-}
-
-.listing-carousel__image .object-contain {
-    object-fit: contain;
-}
-
-.listing-carousel__image .object-cover {
-    object-fit: cover;
-}
-
-.listing-carousel__image .object-top {
-    object-position: top;
 }
 
 .listing-carousel__nav {
@@ -1649,8 +1660,6 @@ label.field-error .field-error-text {
     position: fixed;
     inset: 0;
     z-index: 2000;
-    display: grid;
-    place-items: center;
     padding: 24px;
     background: rgba(9, 26, 32, 0.88);
     cursor: zoom-out;
@@ -1659,7 +1668,6 @@ label.field-error .field-error-text {
 .image-lightbox img {
     max-width: min(100%, 1100px);
     max-height: calc(100vh - 48px);
-    object-fit: contain;
     cursor: default;
 }
 
@@ -1687,7 +1695,6 @@ label.field-error .field-error-text {
 .live-uploaded-img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
 }
 
 .listing-image-row {
@@ -1701,7 +1708,6 @@ label.field-error .field-error-text {
 .listing-image-row a {
     flex: 1 0 33%;
     min-width: 100px;
-    display: block;
 }
 
 .default-card-emoji {
@@ -1903,6 +1909,14 @@ label.field-error .field-error-text {
 .app-container .create-listing-scroll-container input::placeholder,
 .app-container .create-listing-scroll-container textarea::placeholder {
     font-size: 16px;
+}
+
+@supports (-webkit-touch-callout: none) {
+    input,
+    textarea,
+    select {
+        font-size: max(16px, 1em) !important;
+    }
 }
 
 .app-container .publish-listing-btn {
@@ -3793,8 +3807,6 @@ label.field-error .field-error-text {
 .image-preview-tile__image {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    display: block;
 }
 
 .image-preview-tile__remove {
@@ -4014,8 +4026,6 @@ label.field-error .field-error-text {
 }
 
 .similar-deck-card__image {
-    display: grid;
-    place-items: center;
     height: 200px;
     background: #f4eee8;
 }
@@ -4023,7 +4033,6 @@ label.field-error .field-error-text {
 .similar-deck-card__image img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
 }
 
 .similar-deck-card__body {
@@ -4397,13 +4406,10 @@ label.field-error .field-error-text {
     height: 76px;
     flex-shrink: 0;
     border-radius: 8px;
-    object-fit: cover;
     background: #f0f9f9;
 }
 
 .conversation-row__placeholder {
-    display: grid;
-    place-items: center;
     font-weight: 800;
 }
 
@@ -5081,8 +5087,6 @@ label.field-error .field-error-text {
 
 .mini-listing-image-wrap {
     position: relative;
-    display: grid;
-    place-items: center;
     width: 100%;
     aspect-ratio: 4 / 3;
     border-radius: 8px;
@@ -5093,7 +5097,6 @@ label.field-error .field-error-text {
 .mini-listing-image {
     width: 100%;
     height: 100%;
-    object-fit: cover;
 }
 
 .mini-listing-placeholder {

@@ -189,11 +189,11 @@ const SellerListingCard: React.FC<{ listing: MarketplaceListing }> = ({ listing 
     };
 
     return <article className="live-product-card">
-        <div className="product-image-box product-image-box--carousel">
+        <div className="product-image-box product-image-box--carousel listing-image-frame">
             <CommunitySafetyActions placement="card" targetType="listing" targetId={listing.id} targetLabel="this seller" reportContext={`Listing: ${listing.name}\nSeller ID: ${listing.sellerId}`} />
             {images.length > 0 ? (
-                <a href={images[currentImageIndex]} target="_blank" rel="noopener noreferrer" aria-label={`Open ${listing.name} photo ${currentImageIndex + 1}`} style={{ position: 'absolute', inset: 0 }}>
-                    <img src={images[currentImageIndex]} alt={`${listing.name} photo ${currentImageIndex + 1}`} className="live-uploaded-img" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                <a className="listing-image-frame" href={images[currentImageIndex]} target="_blank" rel="noopener noreferrer" aria-label={`Open ${listing.name} photo ${currentImageIndex + 1}`} style={{ position: 'absolute', inset: 0 }}>
+                    <img src={images[currentImageIndex]} alt={`${listing.name} photo ${currentImageIndex + 1}`} className="live-uploaded-img object-cover object-center mx-auto block" />
                 </a>
             ) : <span className="default-card-emoji">🎴</span>}
             {images.length > 1 && <>
