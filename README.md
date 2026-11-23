@@ -24,7 +24,7 @@ In Vercel, add the following values to **Production**, and use the live payment 
 
 - Public: `VITE_APP_URL`, `VITE_SITE_NAME`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_STRIPE_PUBLISHABLE_KEY`, `VITE_PAYPAL_ENABLED`
 - Server-only: `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV`, `PAYPAL_PARTNER_MERCHANT_ID`, `CRON_SECRET`
-- Optional email: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
+- Safety email (server-only): `RESEND_API_KEY`; optional order email sender: `RESEND_FROM_EMAIL`
 - Optional fees: `STRIPE_PROCESSING_FEE_PERCENT`, `STRIPE_PROCESSING_FEE_FIXED`, `PAYPAL_PROCESSING_FEE_PERCENT`, `PAYPAL_PROCESSING_FEE_FIXED`
 
 Set `VITE_APP_URL` to the canonical HTTPS production URL without a trailing slash. Configure Stripe's webhook endpoint as `https://your-domain/api/stripe-webhook` and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. Configure `CRON_SECRET` as a long random value; Vercel provides it to the scheduled payout endpoint. The repository's `vercel.json` applies a restrictive CSP, HSTS, clickjacking protection, MIME sniffing protection, referrer policy, permissions policy, and cross-origin opener policy.
@@ -76,6 +76,10 @@ This uses the existing chat compatibility and participant RLS migrations; no new
 Safety actions are available from the three-dot menu in seller, listing-detail, and chat headers, and at the top-right of marketplace listing cards. Seller-profile cards offer **Report listing** only; **Report seller** and **Block user** live in the seller header to avoid duplicate block controls. Native screens place their menu opposite Back in the native header.
 
 The shared `CommunitySafetyActions` component retains the existing report RPC, block/unblock calls, confirmation, and feedback. Menus support keyboard navigation, Escape, outside-click dismissal, and 44px touch targets. Dropdowns render outside card containers so they are not clipped. To verify, test reporting, cancel/retry, and block/unblock with two test accounts on desktop and a narrow mobile viewport; confirm opening a card menu does not also open the listing.
+
+After `submit_content_report` or a `user_blocks` insert succeeds, the shared safety helpers start a non-blocking, authenticated POST to `https://arkcards.com/api/report`. Unblocking does not send an alert. The API verifies the caller's Supabase session and ownership of the saved report/block before sending through the official Resend SDK. Report details come from the saved support message, not client-supplied reporter identity or reason. Block alerts identify the blocked user and source screen and state that no additional reason was collected. The email includes the saved event's UK timestamp (GMT/BST), with user text HTML-escaped. Per-event Resend idempotency keys protect against duplicate notifications within the provider's idempotency window.
+
+Set `RESEND_API_KEY` in Vercel's server environment and verify the `arkcards.com` sender domain in Resend to enable `ArkCards Safety <security@arkcards.com>`. The safety recipients and sender are fixed in `api/report.js`; `RESEND_FROM_EMAIL` only controls existing order emails. Deploy the API and rebuild/sync the native client to install the new hooks; no database migration is needed. The route supports web/native CORS preflights. Delivery is best-effort: notification failures are logged in the client and API without undoing saves or delaying confirmation, and the original report remains in the support inbox. No email delivery was exercised by automated tests; tests mock the provider.
 
 ### Contact-link filtering
 

@@ -118,7 +118,7 @@ export const CommunitySafetyActions: React.FC<CommunitySafetyActionsProps> = ({
             await submitCommunityReport(targetType, targetId, `${reportContext}\nReason: ${reason.trim()}`);
             setReason('');
             setReportOpen(false);
-            setStatus('Report sent. Our team will review it.');
+            setStatus('Thank you for reporting, our team will review this shortly');
         } catch (error) {
             setStatus(error instanceof Error ? error.message : 'Unable to submit this report.');
         } finally {
@@ -133,7 +133,7 @@ export const CommunitySafetyActions: React.FC<CommunitySafetyActionsProps> = ({
         setIsSubmitting(true);
         setStatus(null);
         try {
-            await setUserBlocked(blockedUserId, nextBlocked);
+            await setUserBlocked(blockedUserId, nextBlocked, { targetType, targetId });
             setIsBlocked(nextBlocked);
             setStatus(nextBlocked ? `${targetLabel} is blocked.` : `${targetLabel} is unblocked.`);
             if (nextBlocked) onBlocked?.();
