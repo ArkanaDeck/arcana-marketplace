@@ -9,6 +9,7 @@ const LISTING_COLUMNS = 'id, seller_id, name, price, description, listing_type, 
 export default async function handler(req, res) {
     if (handleNativeAppCors(req, res)) return;
     const action = req.query?.action;
+    if (action === 'check-card') return res.status(410).json({ error: 'AI verification has been permanently removed.' });
     if (action === 'authenticate-vision' || action === 'submit-batch') {
         return res.status(410).json({ error: 'AI verification has been removed. Publish through submit-listing-batch instead.' });
     }

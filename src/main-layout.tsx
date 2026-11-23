@@ -2339,7 +2339,7 @@ type SupportMessage = { id: string; sender_id: string; text: string; created_at:
 const SUPPORT_SIGN_IN_MESSAGE = 'Sign in to contact Arkana support.';
 const SUPPORT_SENT_MESSAGE = 'Your message has been cast into the crystal ball, support will review it soon!';
 // Absolute so the website and the native iOS app reach the same production endpoint.
-const SUPPORT_API_URL = 'https://arkcards.com/api/support';
+const SUPPORT_API_URL = 'https://arkcards.com/api/community?action=support';
 
 const SupportChatModal: React.FC<{ onClose: () => void; onRequireSignIn: (message: string) => void }> = ({ onClose, onRequireSignIn }) => {
     const [messages, setMessages] = useState<SupportMessage[]>([]);

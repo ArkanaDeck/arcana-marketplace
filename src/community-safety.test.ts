@@ -39,7 +39,7 @@ describe('best-effort safety notifications', () => {
         expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('submit_content_report', {
             p_target_type: 'listing', p_target_id: 'deck', p_details: 'A misleading listing',
         });
-        expect(notificationFetch).toHaveBeenCalledExactlyOnceWith('https://arkcards.com/api/report', {
+        expect(notificationFetch).toHaveBeenCalledExactlyOnceWith('https://arkcards.com/api/community?action=report', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-token' },
             body: JSON.stringify({ action: 'report', reportId }),

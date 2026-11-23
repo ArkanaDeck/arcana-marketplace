@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ createClient: vi.fn() }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: mocks.createClient }));
 
-import handler from '../../api/support.js';
+import handler from './support-handler.js';
+import communityHandler from '../../api/community.js';
 
 const userId = '22222222-2222-4222-8222-222222222222';
 const ticketId = '11111111-1111-4111-8111-111111111111';
@@ -98,5 +99,14 @@ describe('crystal ball support API', () => {
         await handler(request, response);
         expect(response.status).toHaveBeenCalledWith(401);
         expect(mocks.createClient).not.toHaveBeenCalled();
+    });
+
+    it('is reachable through the combined community endpoint and rejects unknown actions', async () => {
+        await communityHandler({ ...request, query: { action: 'support' } }, response);
+        expect(response.json).toHaveBeenCalledWith({ ticketId, message: savedMessage });
+
+        response.status.mockClear();
+        await communityHandler({ ...request, query: { action: 'unknown' } }, response);
+        expect(response.status).toHaveBeenCalledWith(400);
     });
 });

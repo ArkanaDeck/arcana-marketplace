@@ -6,7 +6,7 @@ type SafetyNotification = { action: 'report'; reportId: string } | ({ action: 'b
 
 async function notifySafetyTeam(notification: SafetyNotification, token: string) {
     try {
-        const response = await fetch('https://arkcards.com/api/report', {
+        const response = await fetch('https://arkcards.com/api/community?action=report', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify(notification),

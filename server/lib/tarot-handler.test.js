@@ -4,7 +4,6 @@ const mocks = vi.hoisted(() => ({ createClient: vi.fn() }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: mocks.createClient }));
 
 import handler from '../../api/tarot.js';
-import checkCard from '../../api/check-card.js';
 
 describe('immediate listing publication', () => {
     let database;
@@ -166,7 +165,8 @@ describe('immediate listing publication', () => {
     });
 
     it('explicitly retires the card verification endpoint', async () => {
-        await checkCard(request, response);
+        request.query.action = 'check-card';
+        await handler(request, response);
         expect(response.status).toHaveBeenCalledWith(410);
         expect(mocks.createClient).not.toHaveBeenCalled();
     });

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
-import { logServerError } from '../server/lib/server-logger.js';
+import { logServerError } from './server-logger.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REPORT_TYPES = { listing: 'Listing', seller: 'Profile', chat: 'Chat' };

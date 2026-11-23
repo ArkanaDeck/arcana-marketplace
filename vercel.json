@@ -129,6 +129,18 @@
       "destination": "/api/tarot?action=authenticate-vision"
     },
     {
+      "source": "/api/check-card",
+      "destination": "/api/tarot?action=check-card"
+    },
+    {
+      "source": "/api/support",
+      "destination": "/api/community?action=support"
+    },
+    {
+      "source": "/api/report",
+      "destination": "/api/community?action=report"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
