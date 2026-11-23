@@ -2,6 +2,7 @@ import React from 'react';
 import { getSupabaseSession, supabase } from './lib/supabase';
 import { formatChatMessage, isListingOpeningMessage } from './lib/dashboard-chat';
 import { CommunitySafetyActions } from './community-safety-actions';
+import { maskWebLinksAndEmails } from './utils/urlFilter';
 
 type DashboardMessage = { id: string; chat_id: string; sender_id: string; text: string | null; created_at: string };
 
@@ -65,8 +66,8 @@ export const MessagesDashboard: React.FC<{ chatId: string; onBack: () => void; i
 
     const sendMessage = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const text = messageText.trim();
-        if (!supabase || !text || isSending) return;
+        if (!supabase || !messageText.trim() || isSending) return;
+        const text = maskWebLinksAndEmails(messageText.trim());
         setIsSending(true);
         setStatus(null);
         try {

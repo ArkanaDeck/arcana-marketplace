@@ -28,6 +28,7 @@ import { SellerProfilePage } from './seller-profile-page';
 import { DeckDetailPage, generateMetadata, type DeckMetadata } from './deck-detail-page';
 import { NativeScreenShell } from './native-screen-shell';
 import { ResetPasswordPage } from './reset-password-page';
+import { getStandardContentLinkError } from './lib/content-filter';
 
 type DeckListing = MarketplaceListing;
 type PendingListingDraft = {
@@ -126,6 +127,7 @@ export const MainLayout: React.FC = () => {
     const [deckName, setDeckName] = useState('');
     const [deckPrice, setDeckPrice] = useState('');
     const [deckDescription, setDeckDescription] = useState('');
+    const [listingContentError, setListingContentError] = useState<string | null>(null);
     const [condition, setCondition] = useState<DeckCondition>('good');
     const [freeDelivery, setFreeDelivery] = useState<boolean>(false);
     const [listingType, setListingType] = useState<DeckListing['listingType']>('sale');
@@ -201,6 +203,7 @@ export const MainLayout: React.FC = () => {
     const [isAccountSubmitting, setIsAccountSubmitting] = useState(false);
     const [displayName, setDisplayName] = useState('');
     const [profileBio, setProfileBio] = useState('');
+    const [profileBioError, setProfileBioError] = useState<string | null>(null);
     const [avatarUrl, setAvatarUrl] = useState('');
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -407,6 +410,7 @@ export const MainLayout: React.FC = () => {
     };
 
     useEffect(() => {
+        setProfileBioError(null);
         if (!supabase || !session?.user) {
             setDisplayName('');
             setProfileBio('');
@@ -612,6 +616,7 @@ export const MainLayout: React.FC = () => {
     };
 
     const handleStartCreate = () => {
+        setListingContentError(null);
         setEditModeData(null);
         setDeckName('');
         setDeckPrice('');
@@ -625,6 +630,7 @@ export const MainLayout: React.FC = () => {
     };
 
     const handleStartEdit = (item: DeckListing) => {
+        setListingContentError(null);
         setEditModeData(item);
         setActiveView('Sell');
     };
@@ -643,6 +649,7 @@ export const MainLayout: React.FC = () => {
 
     const handlePublish = async (e: React.FormEvent) => {
         e.preventDefault();
+        setListingContentError(null);
         if (paidPremiumSessionId) {
             setIsUploading(true);
             try {
@@ -716,6 +723,11 @@ export const MainLayout: React.FC = () => {
         try {
             const existingListing = editModeData;
             const isEditing = existingListing !== null;
+            const contentError = await getStandardContentLinkError(deckDescription, session.user.id);
+            if (contentError) {
+                setListingContentError(contentError);
+                return;
+            }
 
             // Standard listings publish immediately; store-link promotions retain their payment flow.
             if (!isEditing) {
@@ -1114,9 +1126,15 @@ export const MainLayout: React.FC = () => {
         if (!supabase) return;
         setIsSavingProfile(true);
         setAccountStatus(null);
+        setProfileBioError(null);
         try {
             const session = await getSupabaseSession();
             if (!session?.user) throw new Error('Sign in before saving your profile.');
+            const contentError = await getStandardContentLinkError(profileBio, session.user.id);
+            if (contentError) {
+                setProfileBioError(contentError);
+                return;
+            }
             let nextAvatarUrl = avatarUrl.trim() || null;
             if (avatarFile) {
                 if (!avatarFile.type.startsWith('image/')) throw new Error('Only image files can be uploaded.');
@@ -1291,6 +1309,7 @@ export const MainLayout: React.FC = () => {
         || undefined;
 
     const discardListingChanges = () => {
+        setListingContentError(null);
         setDeckName('');
         setDeckPrice('');
         setDeckDescription('');
@@ -1624,7 +1643,8 @@ export const MainLayout: React.FC = () => {
                                         <form ref={profileFormRef} onSubmit={handleSaveProfile} style={{ display: 'grid', gap: '14px', padding: '20px', border: '1px solid rgba(17, 78, 96, 0.14)', borderRadius: '12px', background: '#ffffff' }}>
                                             <div><h3 style={{ margin: 0, color: '#114e60', fontSize: '1rem' }}>Public profile</h3><p style={{ margin: '4px 0 0', color: '#54717b', fontSize: '0.8rem' }}>These details appear on your seller profile.</p></div>
                                             <label style={{ display: 'grid', gap: '6px', color: '#114e60', fontSize: '0.82rem', fontWeight: 700 }}>Display name<input style={{ width: '100%', border: '1px solid rgba(17, 78, 96, 0.16)', borderRadius: '8px', background: '#ffffff', color: '#114e60', font: 'inherit', padding: '10px 12px' }} type="text" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={80} placeholder="Your display name" /></label>
-                                            <label style={{ display: 'grid', gap: '6px', color: '#114e60', fontSize: '0.82rem', fontWeight: 700 }}>Bio<textarea style={{ width: '100%', border: '1px solid rgba(17, 78, 96, 0.16)', borderRadius: '8px', background: '#ffffff', color: '#114e60', font: 'inherit', padding: '10px 12px', resize: 'vertical' }} value={profileBio} onChange={(event) => setProfileBio(event.target.value)} maxLength={500} rows={3} placeholder="Tell buyers a little about your collection." /></label>
+                                            <label style={{ display: 'grid', gap: '6px', color: '#114e60', fontSize: '0.82rem', fontWeight: 700 }}>Bio<textarea style={{ width: '100%', border: '1px solid rgba(17, 78, 96, 0.16)', borderRadius: '8px', background: '#ffffff', color: '#114e60', font: 'inherit', padding: '10px 12px', resize: 'vertical' }} value={profileBio} onChange={(event) => { setProfileBio(event.target.value); setProfileBioError(null); }} aria-invalid={Boolean(profileBioError)} aria-describedby={profileBioError ? 'profile-bio-error' : undefined} maxLength={500} rows={3} placeholder="Tell buyers a little about your collection." /></label>
+                                            {profileBioError && <p id="profile-bio-error" className="external-link-error-text" role="alert">{profileBioError}</p>}
                                             <label style={{ display: 'grid', gap: '6px', color: '#114e60', fontSize: '0.82rem', fontWeight: 700 }}>Avatar<input style={{ width: '100%', border: '1px solid rgba(17, 78, 96, 0.16)', borderRadius: '8px', background: '#ffffff', color: '#114e60', font: 'inherit', padding: '10px 12px' }} type="file" accept="image/*" onChange={(event) => setAvatarFile(event.target.files?.[0] || null)} /></label>
                                             <button type="submit" disabled={isSavingProfile} style={{ border: 'none', borderRadius: '10px', background: '#114e60', color: '#ffffff', cursor: isSavingProfile ? 'wait' : 'pointer', fontWeight: 800, padding: '11px 16px' }}>{isSavingProfile ? 'Saving...' : 'Save Profile'}</button>
                                         </form>
@@ -2001,7 +2021,8 @@ export const MainLayout: React.FC = () => {
                                 )}
                                 <div className="form-group">
                                     <label>Description</label>
-                                    <textarea value={deckDescription} onChange={(e) => setDeckDescription(e.target.value)} maxLength={2000} placeholder={condition === 'poor' ? 'Please detail specific wear and tear, missing cards, or scuffed box outlines here...' : condition === 'new' || condition === 'like new' ? 'Mention any unopened packaging, pristine edges, or original inserts here...' : condition === 'fair' ? 'Please describe visible wear, marks, missing cards, or box damage here...' : 'Describe the deck condition, edition, missing cards, or what you would swap for.'} rows={4} />
+                                    <textarea value={deckDescription} onChange={(e) => { setDeckDescription(e.target.value); setListingContentError(null); }} aria-invalid={Boolean(listingContentError)} aria-describedby={listingContentError ? 'listing-content-error' : undefined} maxLength={2000} placeholder={condition === 'poor' ? 'Please detail specific wear and tear, missing cards, or scuffed box outlines here...' : condition === 'new' || condition === 'like new' ? 'Mention any unopened packaging, pristine edges, or original inserts here...' : condition === 'fair' ? 'Please describe visible wear, marks, missing cards, or box damage here...' : 'Describe the deck condition, edition, missing cards, or what you would swap for.'} rows={4} />
+                                    {listingContentError && <p id="listing-content-error" className="external-link-error-text" role="alert">{listingContentError}</p>}
                                 </div>
                                 <div className="form-group">
                                     <label>Deck Cover Image</label>

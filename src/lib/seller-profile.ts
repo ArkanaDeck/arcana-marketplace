@@ -1,5 +1,6 @@
 import { supabase, getSupabaseSession } from './supabase';
 import { mapListing, type ListingRow, type MarketplaceListing } from './listings';
+import { maskWebLinksAndEmails } from '../utils/urlFilter';
 
 export type PublicSeller = {
     id: string;
@@ -35,7 +36,7 @@ export async function createChatRoom(listingId: string | null, sellerId: string,
     const { data, error } = await supabase.from('chats').upsert({ listing_id: listingId, buyer_id: session.user.id, seller_id: sellerId }, { onConflict: 'listing_id,buyer_id,seller_id' }).select('id').single();
     if (error || !data) throw new Error(error?.message || 'Unable to start chat.');
     if (initialMessage?.trim()) {
-        const { error: messageError } = await supabase.from('messages').insert({ chat_id: data.id, sender_id: session.user.id, text: initialMessage.trim() });
+        const { error: messageError } = await supabase.from('messages').insert({ chat_id: data.id, sender_id: session.user.id, text: maskWebLinksAndEmails(initialMessage.trim()) });
         if (messageError) throw new Error(messageError.message || 'Unable to send the opening message.');
     }
     return data.id as string;

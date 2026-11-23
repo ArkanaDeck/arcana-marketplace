@@ -7,6 +7,7 @@ vi.mock('./supabase', () => ({
 }));
 
 import { INBOX_SIGN_IN_MESSAGE, initialListingMessage, loadDashboardConversations, openDashboardChat } from './dashboard-chat';
+import { maskWebLinksAndEmails } from '../utils/urlFilter';
 
 function query(data: unknown, error: { message: string } | null = null) {
     const result = { data, error };
@@ -141,6 +142,26 @@ describe('listing conversation opening', () => {
         mocks.from.mockReturnValueOnce(query({ id: 'existing-chat' }))
             .mockReturnValueOnce(query(null, { message: 'Unable to read history' }));
         await expect(openDashboardChat('deck', 'seller', 'Oracle deck')).rejects.toThrow('Unable to read history');
+        expect(mocks.from).toHaveBeenCalledTimes(2);
+    });
+
+    it('masks opening-message links before saving and preserves delivery details', async () => {
+        const send = query(null);
+        mocks.from.mockReturnValueOnce(query({ id: 'existing-chat' }))
+            .mockReturnValueOnce(query([])).mockReturnValueOnce(send);
+        const text = 'Please contact seller@example.com or visit example.com. Collection: 123 High Street, SE16 6DW, +44 7123 456789.';
+        await expect(openDashboardChat('deck', 'seller', 'Oracle deck', text)).resolves.toBe('existing-chat');
+        expect(send.insert).toHaveBeenCalledWith({
+            chat_id: 'existing-chat', sender_id: 'viewer',
+            text: 'Please contact [Contact Link Hidden - Direct external routing is reserved for verified store accounts] or visit [Contact Link Hidden - Direct external routing is reserved for verified store accounts]. Collection: 123 High Street, SE16 6DW, +44 7123 456789.',
+        });
+    });
+
+    it.each([false, true])('does not resend an existing opening message (previously masked: %s)', async (masked) => {
+        const text = 'Please contact seller@example.com.';
+        mocks.from.mockReturnValueOnce(query({ id: 'existing-chat' }))
+            .mockReturnValueOnce(query([{ id: 'prior-message', text: masked ? maskWebLinksAndEmails(text) : text }]));
+        await expect(openDashboardChat('deck', 'seller', 'Oracle deck', text)).resolves.toBe('existing-chat');
         expect(mocks.from).toHaveBeenCalledTimes(2);
     });
 });

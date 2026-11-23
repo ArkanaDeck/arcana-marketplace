@@ -1,4 +1,5 @@
 import { getSupabaseSession, supabase } from './supabase';
+import { maskWebLinksAndEmails } from '../utils/urlFilter';
 
 export const INBOX_SIGN_IN_MESSAGE = 'Sign in to view your conversations.';
 
@@ -108,14 +109,15 @@ export async function openDashboardChat(listingId: string, sellerId: string, lis
         chatId = created.id;
     }
 
-    const messageText = openingMessage?.trim() || initialListingMessage(listingTitle);
+    const originalMessage = openingMessage?.trim() || initialListingMessage(listingTitle);
+    const messageText = maskWebLinksAndEmails(originalMessage);
     const { data: priorMessages, error: historyError } = await supabase
         .from('messages')
         .select('id, text')
         .eq('chat_id', chatId)
         .eq('sender_id', session.user.id);
     if (historyError) throw new Error(historyError.message || 'Unable to load conversation history.');
-    const hasOpeningMessage = (priorMessages || []).some((message) => isListingOpeningMessage(message.text || '') || message.text === messageText);
+    const hasOpeningMessage = (priorMessages || []).some((message) => isListingOpeningMessage(message.text || '') || message.text === messageText || message.text === originalMessage);
     if (!hasOpeningMessage) {
         const { error: messageError } = await supabase.from('messages').insert({
             chat_id: chatId,

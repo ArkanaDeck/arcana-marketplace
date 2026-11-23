@@ -8,6 +8,7 @@ import { getSupabaseSession, supabase } from './lib/supabase';
 import { DirectPaymentAction } from './direct-payment-action';
 import { isIosApp } from './lib/app-store-purchase';
 import { PremiumBadge } from './premium-badge';
+import { maskWebLinksAndEmails } from './utils/urlFilter';
 
 type SellerProfilePageProps = { sellerId: string; onBack: () => void; onEditProfile: () => void; onSignIn: () => void; isNativeApp: boolean };
 
@@ -122,8 +123,8 @@ export const SellerProfilePage: React.FC<SellerProfilePageProps> = ({ sellerId, 
     }, [hasOpenedPendingChat, loading, listings.length, pendingInitialMessage, resolvedSellerId, viewerId]);
 
     const sendMessage = async () => {
-        const text = messageText.trim();
-        if (!supabase || !roomId || !text) return;
+        if (!supabase || !roomId || !messageText.trim()) return;
+        const text = maskWebLinksAndEmails(messageText.trim());
         try {
             const session = await getSupabaseSession();
             if (!session?.user) throw new Error('Sign in to send a message.');

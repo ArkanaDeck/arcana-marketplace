@@ -71,6 +71,16 @@ Selecting a thread opens the existing chat screen using `?chatId=<chat-uuid>`. S
 
 This uses the existing chat compatibility and participant RLS migrations; no new tables or columns are required. Live updates require `public.messages` in the `supabase_realtime` publication, as configured by `supabase/schema.sql`. Verify with separate buyer and seller accounts: start each listing type, open Messages from both accounts, confirm the public name/listing/preview and latest-first order, open a row and reply, and reopen without a duplicate greeting. Unrelated accounts must not see the thread.
 
+### Contact-link filtering
+
+The shared scanner and masking helper live in `src/utils/urlFilter.ts`. Outgoing marketplace chat messages (including opening messages) are masked before the database insert for all tiers. Existing stored messages are not changed. The scanner targets HTTP(S)/`www.` links, bare `.com`, `.net`, `.org`, `.co.uk`, `.io`, `.link`, `.app`, `.xyz` domains, and standard email addresses. Phone numbers, street addresses, and postcodes remain untouched.
+
+Listing creation/edits and profile bio saves with detected links check the server-derived `public_profiles.is_premium` purple-badge status, including promotion expiry. This covers the seller's active listing promotions; neither the store-link UI selection nor an unfulfilled StoreKit transaction grants an exemption. Standard accounts receive an inline validation error without uploads, database writes, or clearing their form fields. If premium status cannot be verified, an inline retry error stops the save rather than bypassing validation. Errors clear when the relevant text is edited.
+
+Standard listing/profile validation uses `STANDARD_CONTENT_LINK_MESSAGE`: "Website URLs, social profile links, and email addresses cannot be added to standard listings or profiles. Please remove the link or email from your text box to continue."
+
+These are frontend submission safeguards, not server-side enforcement against direct API/database requests. Verify with separate standard and active-premium accounts: submit a URL/email in a description and bio, confirm blocked drafts remain intact for standard accounts and premium saves still work, then send a chat containing links plus shipping details and confirm only links are masked in the saved message.
+
 ## Monitoring and incident response
 
 ### Homepage indexing
