@@ -1,6 +1,7 @@
 import React from 'react';
 import { loadDeckListing, loadSimilarActiveListings, type MarketplaceListing } from './lib/listings';
 import { CommunitySafetyActions } from './community-safety-actions';
+import { ScreenToolbar } from './native-screen-shell';
 import { Seo } from './seo';
 import { isIosApp } from './lib/app-store-purchase';
 
@@ -55,7 +56,15 @@ export const DeckDetailPage: React.FC<DeckDetailPageProps> = ({ listingId, onBac
 
     return <section className="seller-profile-page deck-detail-page">
         <Seo {...generateMetadata(listing)} />
-        {!isNativeApp && <button type="button" className="account-text-btn" onClick={onBack}>Back to marketplace</button>}
+        <ScreenToolbar isNativeApp={isNativeApp} actions={<CommunitySafetyActions
+            targetType="listing"
+            targetId={listing.id}
+            targetLabel="this seller"
+            blockedUserId={listing.sellerId}
+            reportContext={`Listing: ${listing.name}\nSeller ID: ${listing.sellerId}`}
+        />}>
+            <button type="button" className="messages-dashboard__back-button" onClick={onBack}><span aria-hidden="true">&lt;</span> Back</button>
+        </ScreenToolbar>
 
         {isCompleted && (
             <div className="deck-completed-banner" role="status">
@@ -85,13 +94,6 @@ export const DeckDetailPage: React.FC<DeckDetailPageProps> = ({ listingId, onBac
                 {listing.description && <p className="listing-description">{listing.description}</p>}
                 {listing.externalStoreUrl && !isIosApp() && <a className="seller-profile-link" href={listing.externalStoreUrl} target="_blank" rel="noopener noreferrer nofollow">Visit seller's web store</a>}
                 <a className="seller-profile-link" href={`/app/profile/${encodeURIComponent(listing.sellerId)}`}>View seller profile</a>
-                <CommunitySafetyActions
-                    targetType="listing"
-                    targetId={listing.id}
-                    targetLabel="this seller"
-                    blockedUserId={listing.sellerId}
-                    reportContext={`Listing: ${listing.name}\nSeller ID: ${listing.sellerId}`}
-                />
             </div>
         </article>
 

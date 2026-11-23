@@ -3,6 +3,7 @@ import { getSupabaseSession, supabase } from './lib/supabase';
 import { formatChatMessage, isListingOpeningMessage } from './lib/dashboard-chat';
 import { CommunitySafetyActions } from './community-safety-actions';
 import { maskWebLinksAndEmails } from './utils/urlFilter';
+import { ScreenToolbar } from './native-screen-shell';
 
 type DashboardMessage = { id: string; chat_id: string; sender_id: string; text: string | null; created_at: string };
 
@@ -87,15 +88,13 @@ export const MessagesDashboard: React.FC<{ chatId: string; onBack: () => void; i
     };
 
     return <section className="messages-dashboard" aria-label="Chat messages">
-        {!isNativeApp && <header className="messages-dashboard__toolbar">
+        <ScreenToolbar isNativeApp={isNativeApp} className="messages-dashboard__toolbar" actions={<CommunitySafetyActions targetType="chat" targetId={chatId} targetLabel="this user" blockedUserId={otherUserId || undefined} reportContext={`Conversation ID: ${chatId}`} onBlocked={() => setMessages([])} />}>
             <button type="button" className="messages-dashboard__back-button" onClick={onBack} aria-label="Back to Marketplace">
                 <span aria-hidden="true">&lt;</span>
                 <span>Back</span>
             </button>
             <h1>Messages</h1>
-            <span aria-hidden="true" />
-        </header>}
-        <CommunitySafetyActions targetType="chat" targetId={chatId} targetLabel="this user" blockedUserId={otherUserId || undefined} reportContext={`Conversation ID: ${chatId}`} onBlocked={() => setMessages([])} />
+        </ScreenToolbar>
         <div className="seller-chat-messages" aria-live="polite">
             {messages.filter((message, index, allMessages) => !isListingOpeningMessage(message.text || '') || allMessages.findIndex((candidate) => isListingOpeningMessage(candidate.text || '')) === index).map((message) => <p key={message.id} style={{ whiteSpace: 'pre-line' }}>{formatChatMessage(message.text || '')}</p>)}
             <div ref={messagesEndRef} aria-hidden="true" />

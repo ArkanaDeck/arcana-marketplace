@@ -1551,21 +1551,24 @@ export const MainLayout: React.FC = () => {
                                     {discoveryListings.length > 0 ? (
                                         <div className="listings-mini-grid">
                                             {discoveryListings.map((listing) => (
-                                                <button type="button" className="mini-listing-card" key={listing.id} onClick={() => setViewingListing(listing)}>
-                                                    <div className="mini-listing-image-wrap">
-                                                        {listing.images[0]
-                                                            ? <img src={listing.images[0]} alt={listing.name} className="mini-listing-image" />
-                                                            : <span className="mini-listing-placeholder" aria-hidden="true">ARK</span>}
-                                                        <PremiumBadge listing={listing} />
-                                                    </div>
-                                                    <div className="mini-listing-copy">
-                                                        <h3>{listing.name}</h3>
-                                                        <span className={`mini-listing-badge mini-listing-badge--${listing.listingType}`}>
-                                                            {listing.listingType === 'sale' ? `£${listing.price.toFixed(2)}` : listing.listingType === 'swap' ? 'Swap' : 'Free'}
-                                                        </span>
-                                                        <span className="mini-listing-location">Direct with seller</span>
-                                                    </div>
-                                                </button>
+                                                <div className="mini-listing-card-wrap" key={listing.id}>
+                                                    <button type="button" className="mini-listing-card" onClick={() => setViewingListing(listing)}>
+                                                        <div className="mini-listing-image-wrap">
+                                                            {listing.images[0]
+                                                                ? <img src={listing.images[0]} alt={listing.name} className="mini-listing-image" />
+                                                                : <span className="mini-listing-placeholder" aria-hidden="true">ARK</span>}
+                                                            <PremiumBadge listing={listing} />
+                                                        </div>
+                                                        <div className="mini-listing-copy">
+                                                            <h3>{listing.name}</h3>
+                                                            <span className={`mini-listing-badge mini-listing-badge--${listing.listingType}`}>
+                                                                {listing.listingType === 'sale' ? `£${listing.price.toFixed(2)}` : listing.listingType === 'swap' ? 'Swap' : 'Free'}
+                                                            </span>
+                                                            <span className="mini-listing-location">Direct with seller</span>
+                                                        </div>
+                                                    </button>
+                                                    {listing.sellerId !== session?.user.id && <CommunitySafetyActions placement="card" targetType="listing" targetId={listing.id} targetLabel="this seller" blockedUserId={listing.sellerId} reportContext={`Listing: ${listing.name}\nSeller ID: ${listing.sellerId}`} />}
+                                                </div>
                                             ))}
                                         </div>
                                     ) : (
@@ -1875,6 +1878,7 @@ export const MainLayout: React.FC = () => {
                             <div className="checkout-modal-card listing-detail-modal-card" onClick={(event) => event.stopPropagation()}>
                                 <div className="modal-header">
                                     <h3>{viewingListing.name}</h3>
+                                    <CommunitySafetyActions key={viewingListing.id} targetType="listing" targetId={viewingListing.id} targetLabel="this seller" blockedUserId={viewingListing.sellerId} reportContext={`Listing: ${viewingListing.name}\nSeller ID: ${viewingListing.sellerId}`} />
                                     <button className="close-modal-btn" onClick={() => setViewingListing(null)}>✕</button>
                                 </div>
                                 {viewingListing.images.length > 0 ? (
@@ -1894,7 +1898,6 @@ export const MainLayout: React.FC = () => {
                                 <p>Condition: {viewingListing.condition}{viewingListing.freeDelivery ? ' · Free delivery' : ''}</p>
                                 {viewingListing.description && <p className="listing-description">{viewingListing.description}</p>}
                                 {viewingListing.externalStoreUrl && !isIosApp() && <a className="seller-profile-link" href={viewingListing.externalStoreUrl} target="_blank" rel="noopener noreferrer nofollow">Visit seller's web store</a>}
-                                <CommunitySafetyActions targetType="listing" targetId={viewingListing.id} targetLabel="this seller" blockedUserId={viewingListing.sellerId} reportContext={`Listing: ${viewingListing.name}\nSeller ID: ${viewingListing.sellerId}`} />
                                 <a className="seller-profile-link" href={`/app/profile/${encodeURIComponent(viewingListing.sellerId)}`}>View seller profile</a>
                                 {viewingListing.status === 'sold' && buyerSoldListingIds.has(viewingListing.id) && (
                                     <div className="buyer-order-acceptance">
@@ -2493,6 +2496,7 @@ const ProductListingCard: React.FC<{ item: DeckListing; inBasket: boolean; curre
 
     return <div className={`live-product-card flex flex-col ${item.listingType === 'free' ? 'card-free-tier' : 'card-paid-tier'}`} role="button" tabIndex={0} onClick={() => onView(item)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onView(item); } }}>
         <div className="product-image-box product-image-box--carousel relative w-full aspect-[3/4] max-h-[320px] overflow-hidden bg-slate-50 rounded-xl" style={{ maxWidth: '500px', marginInline: 'auto', aspectRatio: '3 / 4', maxHeight: '320px' }}>
+            {!isOwner && <CommunitySafetyActions placement="card" targetType="listing" targetId={item.id} targetLabel="this seller" blockedUserId={item.sellerId} reportContext={`Listing: ${item.name}\nSeller ID: ${item.sellerId}`} />}
             {images.length > 0 ? <button type="button" className="listing-carousel__image" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setIsMagnified(true); }} aria-label={`Magnify image ${currentImgIdx + 1} of ${item.name}`}><img src={images[currentImgIdx]} alt={`${item.name} photo ${currentImgIdx + 1}`} className="absolute inset-0 w-full h-full object-cover object-top" style={{ objectFit: 'cover', objectPosition: 'top' }} /></button> : <span className="default-card-emoji">🎴</span>}
             {images.length > 1 && <><button type="button" className="listing-carousel__nav listing-carousel__nav--previous" aria-label="Previous image" onClick={(event) => changeImage(event, -1)}>‹</button><button type="button" className="listing-carousel__nav listing-carousel__nav--next" aria-label="Next image" onClick={(event) => changeImage(event, 1)}>›</button></>}
             {item.isPremium && item.externalStoreUrl && !isIosApp() ? (

@@ -71,6 +71,12 @@ Selecting a thread opens the existing chat screen using `?chatId=<chat-uuid>`. S
 
 This uses the existing chat compatibility and participant RLS migrations; no new tables or columns are required. Live updates require `public.messages` in the `supabase_realtime` publication, as configured by `supabase/schema.sql`. Verify with separate buyer and seller accounts: start each listing type, open Messages from both accounts, confirm the public name/listing/preview and latest-first order, open a row and reply, and reopen without a duplicate greeting. Unrelated accounts must not see the thread.
 
+### Report and block menus
+
+Safety actions are available from the three-dot menu in seller, listing-detail, and chat headers, and at the top-right of marketplace listing cards. Seller-profile cards offer **Report listing** only; **Report seller** and **Block user** live in the seller header to avoid duplicate block controls. Native screens place their menu opposite Back in the native header.
+
+The shared `CommunitySafetyActions` component retains the existing report RPC, block/unblock calls, confirmation, and feedback. Menus support keyboard navigation, Escape, outside-click dismissal, and 44px touch targets. Dropdowns render outside card containers so they are not clipped. To verify, test reporting, cancel/retry, and block/unblock with two test accounts on desktop and a narrow mobile viewport; confirm opening a card menu does not also open the listing.
+
 ### Contact-link filtering
 
 The shared scanner and masking helper live in `src/utils/urlFilter.ts`. Outgoing marketplace chat messages (including opening messages) are masked before the database insert for all tiers. Existing stored messages are not changed. The scanner targets HTTP(S)/`www.` links, bare `.com`, `.net`, `.org`, `.co.uk`, `.io`, `.link`, `.app`, `.xyz` domains, and standard email addresses. Phone numbers, street addresses, and postcodes remain untouched.

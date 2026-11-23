@@ -9,6 +9,7 @@ import { DirectPaymentAction } from './direct-payment-action';
 import { isIosApp } from './lib/app-store-purchase';
 import { PremiumBadge } from './premium-badge';
 import { maskWebLinksAndEmails } from './utils/urlFilter';
+import { ScreenToolbar } from './native-screen-shell';
 
 type SellerProfilePageProps = { sellerId: string; onBack: () => void; onEditProfile: () => void; onSignIn: () => void; isNativeApp: boolean };
 
@@ -142,7 +143,9 @@ export const SellerProfilePage: React.FC<SellerProfilePageProps> = ({ sellerId, 
     const activeListing = listings.find((listing) => listing.status === 'active');
 
     return <section className="seller-profile-page">
-        {!isNativeApp && <button type="button" className="account-text-btn" onClick={onBack}>Back to marketplace</button>}
+        <ScreenToolbar isNativeApp={isNativeApp} actions={viewerId !== resolvedSellerId && <CommunitySafetyActions targetType="seller" targetId={resolvedSellerId} targetLabel={profile.full_name || 'this seller'} blockedUserId={resolvedSellerId} reportContext={`Seller ID: ${resolvedSellerId}\nName: ${profile.full_name || 'Arkana seller'}`} onBlocked={() => { setRoomId(null); setMessages([]); setMessageText(''); }} />}>
+            <button type="button" className="messages-dashboard__back-button" onClick={onBack}><span aria-hidden="true">&lt;</span> Back</button>
+        </ScreenToolbar>
         <header className="seller-profile-header">
             {profile.avatar_url ? <img src={profile.avatar_url} alt="" className="seller-profile-avatar" /> : <div className="seller-profile-avatar seller-profile-avatar--fallback">ARK</div>}
             <div><p className="eyebrow">Public seller profile</p><h1>{profile.full_name || 'Arkana seller'}</h1>{(profile.bio || viewerId !== resolvedSellerId) && <p>{profile.bio || 'Browse this seller\'s current marketplace listings.'}</p>}
@@ -150,7 +153,6 @@ export const SellerProfilePage: React.FC<SellerProfilePageProps> = ({ sellerId, 
             </div>
             {viewerId === resolvedSellerId && <button type="button" className="secondary-btn" onClick={onEditProfile}>Edit profile</button>}
             {viewerId !== resolvedSellerId && activeListing && <div className="seller-profile-action"><DirectPaymentAction listingTitle={activeListing.name} directPaymentLink={profile.direct_payment_link} onChat={(initialMessage) => { void startChat(initialMessage); }} isStartingChat={isStartingChat} /></div>}
-            {viewerId !== resolvedSellerId && <CommunitySafetyActions targetType="seller" targetId={resolvedSellerId} targetLabel={profile.full_name || 'this seller'} blockedUserId={resolvedSellerId} reportContext={`Seller ID: ${resolvedSellerId}\nName: ${profile.full_name || 'Arkana seller'}`} onBlocked={() => { setRoomId(null); setMessages([]); setMessageText(''); }} />}
         </header>
         {status && <p className="account-status" role="status">{status}</p>}
         {viewerId === resolvedSellerId && (
@@ -188,6 +190,7 @@ const SellerListingCard: React.FC<{ listing: MarketplaceListing }> = ({ listing 
 
     return <article className="live-product-card">
         <div className="product-image-box product-image-box--carousel">
+            <CommunitySafetyActions placement="card" targetType="listing" targetId={listing.id} targetLabel="this seller" reportContext={`Listing: ${listing.name}\nSeller ID: ${listing.sellerId}`} />
             {images.length > 0 ? (
                 <a href={images[currentImageIndex]} target="_blank" rel="noopener noreferrer" aria-label={`Open ${listing.name} photo ${currentImageIndex + 1}`} style={{ position: 'absolute', inset: 0 }}>
                     <img src={images[currentImageIndex]} alt={`${listing.name} photo ${currentImageIndex + 1}`} className="live-uploaded-img" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
@@ -207,6 +210,5 @@ const SellerListingCard: React.FC<{ listing: MarketplaceListing }> = ({ listing 
             {listing.description && <p>{listing.description}</p>}
             {listing.externalStoreUrl && !isIosApp() && <a className="seller-profile-link" href={listing.externalStoreUrl} target="_blank" rel="noopener noreferrer nofollow" onClick={(event) => event.stopPropagation()}>Visit seller's web store</a>}
         </div>
-        <CommunitySafetyActions targetType="listing" targetId={listing.id} targetLabel="this seller" blockedUserId={listing.sellerId} reportContext={`Listing: ${listing.name}\nSeller ID: ${listing.sellerId}`} />
     </article>;
 };
