@@ -2337,6 +2337,9 @@ export const MainLayout: React.FC = () => {
 type SupportMessage = { id: string; sender_id: string; text: string; created_at: string };
 
 const SUPPORT_SIGN_IN_MESSAGE = 'Sign in to contact Arkana support.';
+const SUPPORT_SENT_MESSAGE = 'Your message has been cast into the crystal ball, support will review it soon!';
+// Absolute so the website and the native iOS app reach the same production endpoint.
+const SUPPORT_API_URL = 'https://arkcards.com/api/support';
 
 const SupportChatModal: React.FC<{ onClose: () => void; onRequireSignIn: (message: string) => void }> = ({ onClose, onRequireSignIn }) => {
     const [messages, setMessages] = useState<SupportMessage[]>([]);
@@ -2385,21 +2388,19 @@ const SupportChatModal: React.FC<{ onClose: () => void; onRequireSignIn: (messag
         try {
             const session = await getSupabaseSession();
             if (!session?.user) throw new Error(SUPPORT_SIGN_IN_MESSAGE);
-            let activeTicketId = ticketId;
-            if (!activeTicketId) {
-                const { data: ticket, error: ticketError } = await supabase
-                    .from('support_tickets')
-                    .insert({ user_id: session.user.id })
-                    .select('id')
-                    .single();
-                if (ticketError || !ticket) throw new Error(ticketError?.message || 'Unable to create support ticket.');
-                activeTicketId = ticket.id;
-                setTicketId(activeTicketId);
-            }
-            const { data, error } = await supabase.from('support_messages').insert({ ticket_id: activeTicketId, chat_id: null, sender_id: session.user.id, text: content, content }).select('id, sender_id, text, created_at').single();
-            if (error || !data) throw new Error(error?.message || 'Unable to send support message.');
-            setMessages((current) => current.some((message) => message.id === data.id) ? current : [...current, data as SupportMessage]);
+            const response = await fetch(SUPPORT_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                body: JSON.stringify({ message: content, ticketId }),
+            });
+            const result = await response.json().catch(() => null) as { ticketId?: string; message?: SupportMessage; error?: string } | null;
+            if (response.status === 401) throw new Error(SUPPORT_SIGN_IN_MESSAGE);
+            if (!response.ok || !result?.ticketId || !result.message) throw new Error(result?.error || 'Unable to send support message.');
+            const saved = result.message;
+            setTicketId(result.ticketId);
+            setMessages((current) => current.some((message) => message.id === saved.id) ? current : [...current, saved]);
             setMessageText('');
+            setStatus(SUPPORT_SENT_MESSAGE);
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Unable to send support message.';
             if (message === SUPPORT_SIGN_IN_MESSAGE) setNeedsSignIn(true);
@@ -2495,9 +2496,9 @@ const ProductListingCard: React.FC<{ item: DeckListing; inBasket: boolean; curre
     };
 
     return <div className={`live-product-card flex flex-col ${item.listingType === 'free' ? 'card-free-tier' : 'card-paid-tier'}`} role="button" tabIndex={0} onClick={() => onView(item)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onView(item); } }}>
-        <div className="product-image-box product-image-box--carousel relative w-full aspect-[3/4] max-h-[320px] overflow-hidden bg-slate-50 rounded-xl" style={{ maxWidth: '500px', marginInline: 'auto', aspectRatio: '3 / 4', maxHeight: '320px' }}>
+        <div className="product-image-box product-image-box--carousel listing-image-frame relative w-full aspect-[3/4] max-h-[320px] overflow-hidden bg-slate-50 rounded-xl" style={{ maxWidth: '500px', marginInline: 'auto', aspectRatio: '3 / 4', maxHeight: '320px' }}>
             {!isOwner && <CommunitySafetyActions placement="card" targetType="listing" targetId={item.id} targetLabel="this seller" blockedUserId={item.sellerId} reportContext={`Listing: ${item.name}\nSeller ID: ${item.sellerId}`} />}
-            {images.length > 0 ? <button type="button" className="listing-carousel__image" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setIsMagnified(true); }} aria-label={`Magnify image ${currentImgIdx + 1} of ${item.name}`}><img src={images[currentImgIdx]} alt={`${item.name} photo ${currentImgIdx + 1}`} className="absolute inset-0 w-full h-full object-cover object-top" style={{ objectFit: 'cover', objectPosition: 'top' }} /></button> : <span className="default-card-emoji">🎴</span>}
+            {images.length > 0 ? <button type="button" className="listing-carousel__image listing-image-frame" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setIsMagnified(true); }} aria-label={`Magnify image ${currentImgIdx + 1} of ${item.name}`}><img src={images[currentImgIdx]} alt={`${item.name} photo ${currentImgIdx + 1}`} className="absolute inset-0 w-full h-full object-cover object-center mx-auto block" /></button> : <span className="default-card-emoji">🎴</span>}
             {images.length > 1 && <><button type="button" className="listing-carousel__nav listing-carousel__nav--previous" aria-label="Previous image" onClick={(event) => changeImage(event, -1)}>‹</button><button type="button" className="listing-carousel__nav listing-carousel__nav--next" aria-label="Next image" onClick={(event) => changeImage(event, 1)}>›</button></>}
             {item.isPremium && item.externalStoreUrl && !isIosApp() ? (
                 <button
