@@ -1,5 +1,72 @@
 import { getSupabaseSession, supabase } from './supabase';
 
+export const INBOX_SIGN_IN_MESSAGE = 'Sign in to view your conversations.';
+
+export type DashboardConversation = {
+    id: string;
+    otherUserName: string;
+    listingTitle: string;
+    listingImage: string | null;
+    latestMessage: string | null;
+    updatedAt: string;
+};
+
+type ConversationRow = {
+    id: string;
+    buyer_id: string;
+    seller_id: string;
+    created_at: string;
+    listing: { name: string; image: string | null; images: string[] | null } | null;
+    messages: { text: string | null; created_at: string }[];
+};
+
+export async function loadDashboardConversations(): Promise<DashboardConversation[]> {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const session = await getSupabaseSession();
+    if (!session?.user) throw new Error(INBOX_SIGN_IN_MESSAGE);
+    const userId = session.user.id;
+    const conversations: DashboardConversation[] = [];
+    const pageSize = 100;
+
+    for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase
+            .from('chats')
+            .select('id, buyer_id, seller_id, created_at, listing:listings(name, image, images), messages(text, created_at)')
+            .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
+            .order('created_at', { ascending: false })
+            .order('id')
+            .order('created_at', { referencedTable: 'messages', ascending: false })
+            .limit(1, { referencedTable: 'messages' })
+            .range(offset, offset + pageSize - 1)
+            .returns<ConversationRow[]>();
+        if (error) throw new Error(error.message || 'Unable to load conversations.');
+        const chats = data || [];
+        if (!chats.length) break;
+
+        const otherUserId = (chat: ConversationRow) => chat.buyer_id === userId ? chat.seller_id : chat.buyer_id;
+        const participantIds = [...new Set(chats.map(otherUserId))];
+        const { data: profiles, error: profileError } = await supabase
+            .from('public_profiles')
+            .select('id, full_name')
+            .in('id', participantIds)
+            .returns<{ id: string; full_name: string | null }[]>();
+        if (profileError) throw new Error(profileError.message || 'Unable to load conversation names.');
+        const names = new Map((profiles || []).map((profile) => [profile.id, profile.full_name?.trim()]));
+
+        conversations.push(...chats.map((chat) => ({
+            id: chat.id,
+            otherUserName: names.get(otherUserId(chat)) || 'Arkana member',
+            listingTitle: chat.listing?.name || 'Listing unavailable',
+            listingImage: chat.listing?.images?.[0] || chat.listing?.image || null,
+            latestMessage: chat.messages[0]?.text || null,
+            updatedAt: chat.messages[0]?.created_at || chat.created_at,
+        })));
+        if (chats.length < pageSize) break;
+    }
+
+    return conversations.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
+}
+
 export const initialListingMessage = (listingTitle: string) => `Hi!
 Is "${listingTitle}" still available?
 I have a question about it and wanted to discuss delivery options.`;
@@ -42,12 +109,13 @@ export async function openDashboardChat(listingId: string, sellerId: string, lis
     }
 
     const messageText = openingMessage?.trim() || initialListingMessage(listingTitle);
-    const { data: priorMessages } = await supabase
+    const { data: priorMessages, error: historyError } = await supabase
         .from('messages')
         .select('id, text')
         .eq('chat_id', chatId)
         .eq('sender_id', session.user.id);
-    const hasOpeningMessage = (priorMessages || []).some((message) => isListingOpeningMessage(message.text || ''));
+    if (historyError) throw new Error(historyError.message || 'Unable to load conversation history.');
+    const hasOpeningMessage = (priorMessages || []).some((message) => isListingOpeningMessage(message.text || '') || message.text === messageText);
     if (!hasOpeningMessage) {
         const { error: messageError } = await supabase.from('messages').insert({
             chat_id: chatId,

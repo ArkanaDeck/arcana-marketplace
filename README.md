@@ -63,6 +63,14 @@ Apply `supabase/migrations/20261027000001_public_seller_profile_visibility.sql` 
 
 To verify after migration, open a real seller URL signed out and from a different account. Confirm the name, bio, and listings appear, including for sellers without active listings. Check that nonexistent UUIDs show a missing-profile message and malformed routes show an invalid-URL message. If a valid UUID still returns no row, verify that it actually has a matching `profiles.id` row; a route alone is not evidence that a profile exists. Run `node node_modules/vitest/vitest.mjs run src/lib/seller-profile.test.ts src/main-layout.tsx` for regression coverage.
 
+### Marketplace conversations
+
+The Messages navigation link opens `/messages`; `/app/messages` remains supported. The inbox lists the signed-in user's buyer and seller threads from `chats`, with public display names from `public_profiles`, listing details, and the latest `messages.text` preview. It sorts by latest activity and refreshes on incoming messages, window focus, or Refresh. Existing conversations remain accessible when their listing is sold or completed; there is no separate archived/active flag on chats.
+
+Selecting a thread opens the existing chat screen using `?chatId=<chat-uuid>`. Sale, swap, and free-listing actions all use `openDashboardChat` to create or reopen the listing's conversation, with a type-appropriate opening message. Reopening does not resend the same opening message.
+
+This uses the existing chat compatibility and participant RLS migrations; no new tables or columns are required. Live updates require `public.messages` in the `supabase_realtime` publication, as configured by `supabase/schema.sql`. Verify with separate buyer and seller accounts: start each listing type, open Messages from both accounts, confirm the public name/listing/preview and latest-first order, open a row and reply, and reopen without a duplicate greeting. Unrelated accounts must not see the thread.
+
 ## Monitoring and incident response
 
 ### Homepage indexing

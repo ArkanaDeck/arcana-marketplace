@@ -21,6 +21,7 @@ import { getRuntimeConfig } from './lib/config';
 import { DirectPaymentAction } from './direct-payment-action';
 import { openDashboardChat } from './lib/dashboard-chat';
 import { MessagesDashboard } from './messages-dashboard';
+import { ConversationsInbox } from './conversations-inbox';
 import { CommunitySafetyActions } from './community-safety-actions';
 import { AdminSupportDashboard } from './admin-support-dashboard';
 import { SellerProfilePage } from './seller-profile-page';
@@ -1255,12 +1256,15 @@ export const MainLayout: React.FC = () => {
         </NativeScreenShell>;
     }
 
-    const messagesRouteMatch = window.location.pathname.match(/^\/app\/messages\/?$/);
+    const messagesRouteMatch = window.location.pathname.match(/^\/(?:app\/)?messages\/?$/);
     if (messagesRouteMatch) {
         const chatId = new URLSearchParams(window.location.search).get('chatId');
         const backToMarketplace = () => { window.history.replaceState({}, '', '/'); setActiveView('Listings'); };
-        return <NativeScreenShell isNativeApp={isNativeApp} title="Messages" onBack={backToMarketplace}>
-            {chatId ? <MessagesDashboard key={chatId} chatId={chatId} onBack={backToMarketplace} isNativeApp={isNativeApp} /> : <section className="seller-profile-page"><p>Select a conversation to view messages.</p></section>}
+        const backToInbox = () => { window.location.href = '/messages'; };
+        return <NativeScreenShell isNativeApp={isNativeApp} title="Messages" onBack={chatId ? backToInbox : backToMarketplace}>
+            {chatId
+                ? <MessagesDashboard key={chatId} chatId={chatId} onBack={backToInbox} isNativeApp={isNativeApp} />
+                : <ConversationsInbox key={session?.user.id || 'signed-out'} onBack={backToMarketplace} isNativeApp={isNativeApp} />}
         </NativeScreenShell>;
     }
 
@@ -1403,6 +1407,7 @@ export const MainLayout: React.FC = () => {
                             )}
                             {!isNestedNativeView && (
                                 <div className="native-header-actions">
+                                    <a className="native-header-action" href="/messages" aria-label="Messages">💬</a>
                                     <button type="button" className="native-header-action" onClick={() => setActiveView('Help')} aria-label="Help and FAQ">?</button>
                                     <button
                                         type="button"
@@ -1459,6 +1464,7 @@ export const MainLayout: React.FC = () => {
                             <div className={`mobile-nav-panel${isMobileMenuOpen ? ' is-open' : ''}`}>
                                 <nav className="nav-links" aria-label="Main navigation" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                     <button className={`nav-btn ${activeView === 'Listings' ? 'active' : ''}`} onClick={() => setActiveView('Listings')}>Marketplace</button>
+                                    <a className="nav-btn" href="/messages">Messages</a>
                                     {ESCROW_LEGACY_ENABLED && <button type="button" className="basket-btn basket-btn--nav" onClick={() => setActiveView('Checkout')}>Basket <span>{basket.length}</span></button>}
                                 </nav>
                                 <div className="auth-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -1825,14 +1831,14 @@ export const MainLayout: React.FC = () => {
                                 <>
                                     {filteredListings.some((item) => item.listingType !== 'free') && (
                                         <div className="listings-live-grid listings-live-grid--paid">
-                                            {filteredListings.filter((item) => item.listingType !== 'free').map((item) => <ProductListingCard key={item.id} item={item} inBasket={basket.some((basketItem) => basketItem.id === item.id)} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} directPaymentLink={sellerDirectPaymentLinks[item.sellerId]} onView={setViewingListing} onAddToBasket={handleAddToBasket} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} onFlashMessage={setFlashMessage} onRequireSignIn={handleRequireSignIn} />)}
+                                            {filteredListings.filter((item) => item.listingType !== 'free').map((item) => <ProductListingCard key={item.id} item={item} inBasket={basket.some((basketItem) => basketItem.id === item.id)} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} directPaymentLink={sellerDirectPaymentLinks[item.sellerId]} onView={setViewingListing} onAddToBasket={handleAddToBasket} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} onRequireSignIn={handleRequireSignIn} />)}
                                         </div>
                                     )}
                                     {filteredListings.some((item) => item.listingType === 'free') && (
                                         <>
                                             <h3 className="listings-tier-heading">Free to a good home</h3>
                                             <div className="listings-live-grid listings-live-grid--free">
-                                                {filteredListings.filter((item) => item.listingType === 'free').map((item) => <ProductListingCard key={item.id} item={item} inBasket={basket.some((basketItem) => basketItem.id === item.id)} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} directPaymentLink={sellerDirectPaymentLinks[item.sellerId]} onView={setViewingListing} onAddToBasket={handleAddToBasket} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} onFlashMessage={setFlashMessage} onRequireSignIn={handleRequireSignIn} />)}
+                                                {filteredListings.filter((item) => item.listingType === 'free').map((item) => <ProductListingCard key={item.id} item={item} inBasket={basket.some((basketItem) => basketItem.id === item.id)} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} directPaymentLink={sellerDirectPaymentLinks[item.sellerId]} onView={setViewingListing} onAddToBasket={handleAddToBasket} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} onRequireSignIn={handleRequireSignIn} />)}
                                             </div>
                                         </>
                                     )}
@@ -1877,16 +1883,7 @@ export const MainLayout: React.FC = () => {
                                     </div>
                                 )}
                                 {viewingListing.status === 'active' && <div className="product-footer">
-                                    {viewingListing.listingType === 'sale' ? (
-                                        <PayOrMessageButton listingId={viewingListing.id} sellerId={viewingListing.sellerId} listingTitle={viewingListing.name} directPaymentLink={sellerDirectPaymentLinks[viewingListing.sellerId]} onRequireSignIn={handleRequireSignIn} />
-                                    ) : (
-                                        <button
-                                            className="buy-btn"
-                                            onClick={() => setFlashMessage(viewingListing.listingType === 'swap' ? `Contact the seller to arrange a swap for ${viewingListing.name}.` : `Contact the seller to arrange collection for ${viewingListing.name}.`)}
-                                        >
-                                            {viewingListing.listingType === 'swap' ? 'Arrange swap' : 'Request deck'}
-                                        </button>
-                                    )}
+                                    <PayOrMessageButton listingId={viewingListing.id} sellerId={viewingListing.sellerId} listingTitle={viewingListing.name} listingType={viewingListing.listingType} directPaymentLink={sellerDirectPaymentLinks[viewingListing.sellerId]} onRequireSignIn={handleRequireSignIn} />
                                 </div>}
                             </div>
                         </div>
@@ -2431,9 +2428,11 @@ const ImageLightbox: React.FC<{ src: string; alt: string; onClose: () => void }>
 // Thrown by openDashboardChat when there is no session; used to route the user to sign in.
 const SIGN_IN_REQUIRED_MESSAGE = 'Sign in to message this seller.';
 
-// Dynamic payment action. The seller profile owns the database-backed chat routine.
-const PayOrMessageButton: React.FC<{ listingId: string; sellerId: string; listingTitle: string; directPaymentLink: string | null | undefined; onRequireSignIn: () => void }> = ({ listingId, sellerId, listingTitle, directPaymentLink, onRequireSignIn }) => {
-    return <DirectPaymentAction listingTitle={listingTitle} directPaymentLink={directPaymentLink} onChat={async (initialMessage) => {
+const PayOrMessageButton: React.FC<{ listingId: string; sellerId: string; listingTitle: string; listingType: DeckListing['listingType']; directPaymentLink: string | null | undefined; onRequireSignIn: () => void }> = ({ listingId, sellerId, listingTitle, listingType, directPaymentLink, onRequireSignIn }) => {
+    const [isStartingChat, setIsStartingChat] = useState(false);
+    const startChat = async (initialMessage: string) => {
+        if (isStartingChat) return;
+        setIsStartingChat(true);
         try {
             const chatId = await openDashboardChat(listingId, sellerId, listingTitle, initialMessage);
             window.location.href = `/app/messages?chatId=${encodeURIComponent(chatId)}`;
@@ -2444,11 +2443,22 @@ const PayOrMessageButton: React.FC<{ listingId: string; sellerId: string; listin
                 return;
             }
             window.alert(message);
+        } finally {
+            setIsStartingChat(false);
         }
-    }} />;
+    };
+    if (listingType !== 'sale') {
+        const openingMessage = listingType === 'swap'
+            ? "Hi, I'm interested in swapping for this deck!"
+            : "Hi, I'd love to claim this free listing!";
+        return <button type="button" className="buy-btn btn-basket" disabled={isStartingChat} onClick={(event) => { event.stopPropagation(); void startChat(openingMessage); }}>
+            {isStartingChat ? 'Starting chat...' : listingType === 'swap' ? 'Arrange swap' : 'Request deck'}
+        </button>;
+    }
+    return <DirectPaymentAction listingTitle={listingTitle} directPaymentLink={directPaymentLink} onChat={startChat} isStartingChat={isStartingChat} />;
 };
 
-const ProductListingCard: React.FC<{ item: DeckListing; inBasket: boolean; currentUserId: string | null; canConfirmOrderAccepted: boolean; directPaymentLink?: string | null; onView: (item: DeckListing) => void; onAddToBasket: (item: DeckListing) => void; onEdit: (item: DeckListing) => void; onDelete: (id: string) => void; onConfirmOrderAccepted: (id: string) => Promise<void>; onFlashMessage: (message: string) => void; onRequireSignIn: () => void }> = ({ item, inBasket, currentUserId, canConfirmOrderAccepted, directPaymentLink, onView, onAddToBasket, onEdit, onDelete, onConfirmOrderAccepted, onFlashMessage, onRequireSignIn }) => {
+const ProductListingCard: React.FC<{ item: DeckListing; inBasket: boolean; currentUserId: string | null; canConfirmOrderAccepted: boolean; directPaymentLink?: string | null; onView: (item: DeckListing) => void; onAddToBasket: (item: DeckListing) => void; onEdit: (item: DeckListing) => void; onDelete: (id: string) => void; onConfirmOrderAccepted: (id: string) => Promise<void>; onRequireSignIn: () => void }> = ({ item, inBasket, currentUserId, canConfirmOrderAccepted, directPaymentLink, onView, onAddToBasket, onEdit, onDelete, onConfirmOrderAccepted, onRequireSignIn }) => {
     const [currentImgIdx, setCurrentImgIdx] = useState(0);
     const [isMagnified, setIsMagnified] = useState(false);
     const images = item.images;
@@ -2495,9 +2505,7 @@ const ProductListingCard: React.FC<{ item: DeckListing; inBasket: boolean; curre
                 </div>
             )}
             {item.status === 'active' && <div className="product-footer">
-                {item.listingType === 'sale'
-                    ? <PayOrMessageButton listingId={item.id} sellerId={item.sellerId} listingTitle={item.name} directPaymentLink={directPaymentLink} onRequireSignIn={onRequireSignIn} />
-                    : <button className="buy-btn btn-basket" onClick={(event) => { event.stopPropagation(); onFlashMessage(item.listingType === 'swap' ? `Contact the seller to arrange a swap for ${item.name}.` : `Contact the seller to arrange collection for ${item.name}.`); }}>{item.listingType === 'swap' ? 'Arrange swap' : 'Request deck'}</button>}
+                <PayOrMessageButton listingId={item.id} sellerId={item.sellerId} listingTitle={item.name} listingType={item.listingType} directPaymentLink={directPaymentLink} onRequireSignIn={onRequireSignIn} />
                 {isOwner && (
                     <div className="flex gap-2 w-full border-t border-gray-100 mt-3 pt-3">
                         <button className="edit-btn flex-1" onClick={(event) => { event.stopPropagation(); onEdit(item); }}>✏️ Edit</button>
