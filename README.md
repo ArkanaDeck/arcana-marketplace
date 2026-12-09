@@ -22,7 +22,13 @@ The app relies on the system keyboard accessory to finish text entry. It does no
 
 ### Listing image alignment
 
-Listing thumbnails use the shared `listing-image-frame` centered flex wrapper and `object-cover object-center mx-auto block` image styles across the home feed, marketplace/search, seller storefront, similar decks, upload previews, and inbox. Listing-detail previews and the enlarged lightbox use centered `object-contain` images instead. Only individual image cells clip overflow; horizontal detail-carousel tracks remain scrollable. Existing image sizes, premium badges, safety menus, and carousel arrow anchors are unchanged.
+Marketplace/Search ("See all") uses a two-column grid at mobile and desktop widths, square cropped thumbnails, two-line titles, compact price pills, and condition tags. Descriptions and purchase/chat actions appear only after opening the full listing. Owner edit/delete controls, sold-order confirmation, premium badges, and safety menus remain available. Listing-detail images use centered `object-contain` images, and horizontal detail-image tracks remain scrollable. Other listing surfaces keep their existing layouts.
+
+### Giveaway prices and payment links
+
+Free giveaways and swaps store `price = 0`; sale listings require a finite positive price. The form, publishing API, and `listings_price_matches_type` database constraint enforce this distinction. Giveaways display `FREE` in the compact grid and listing detail.
+
+The dedicated Direct Payment Link field accepts HTTPS Stripe checkout/payment links, PayPal, Wise, Revolut, and Monzo domains, or the HTTPS origin of the seller's currently active verified store link. Exact-host matching rejects lookalike domains, embedded credentials, custom ports, and arbitrary websites. The database trigger also validates direct profile writes. An expired store promotion cannot authorize a new store payment link; existing unchanged links are preserved. Bio/description link filtering is unchanged: a payment-provider URL in ordinary bio text does not receive this dedicated-field exemption. External purchase links remain hidden from buyers in the iOS app.
 
 In Vercel, add the following values to **Production**, and use the live payment credentials only after testing previews with sandbox/test credentials:
 
@@ -73,7 +79,33 @@ The Messages navigation link opens `/messages`; `/app/messages` remains supporte
 
 Selecting a thread opens the existing chat screen using `?chatId=<chat-uuid>`. Sale, swap, and free-listing actions all use `openDashboardChat` to create or reopen the listing's conversation, with a type-appropriate opening message. Reopening does not resend the same opening message.
 
-This uses the existing chat compatibility and participant RLS migrations; no new tables or columns are required. Live updates require `public.messages` in the `supabase_realtime` publication, as configured by `supabase/schema.sql`. Verify with separate buyer and seller accounts: start each listing type, open Messages from both accounts, confirm the public name/listing/preview and latest-first order, open a row and reply, and reopen without a duplicate greeting. Unrelated accounts must not see the thread.
+Live subscriptions explicitly bind the current Supabase access token before subscribing. Thread history merges with realtime/send responses by message ID, refreshes after reconnection/focus, and polls while visible as a fallback. Verify with separate buyer and seller accounts: start each listing type, open Messages from both accounts, confirm the public name/listing/preview and latest-first order, open a row and reply, and reopen without a duplicate greeting. Unrelated accounts must not see the thread.
+
+### Three-layer message notifications
+
+Apply the three `20261209...` migrations (listing/payment/notifications, block visibility, and exact read receipts) before deploying the client. A transactional INSERT trigger adds one recipient-only `message_notifications` row per new marketplace message. Historical messages are not retroactively marked unread. Blocked chats are excluded from alerts.
+
+1. **In-app:** a red unread count appears on the Messages navigation icon/link. Recipient notification inserts show a reply toast. Reading a visible, focused thread acknowledges only explicitly displayed message IDs, not a timestamp watermark; unseen arrivals remain unread even when timestamps match or history fetches race with realtime. Counts persist across sessions and refresh across devices, on focus/reconnect, and every 30 seconds if realtime is unavailable.
+2. **iOS:** `@capacitor/push-notifications` requests permission after sign-in, registers APNs tokens using `register_push_token`, and unregisters this device before sign-out. The native build supplies sandbox for Debug and production for Release. Tokens are reassigned on account switches, never exposed in public profiles, and invalid APNs registrations are removed. Pushes include a sound, unread app-icon badge, and validated `chatId` routing to the exact conversation. Foreground pushes rely on the in-app toast instead of a duplicate iOS banner. Badge counts also synchronize when the app refreshes or reads a thread.
+3. **Email:** the `notify-new-message` Edge Function processes a leased, retryable outbox independently of push permission and push failures. Emails include sender name, deck title, escaped message preview, and an HTTPS reply link. There is a 30-second reading grace period and a 10-minute per-recipient/per-conversation email cooldown, with stable per-message Resend idempotency keys. Successful pushes are recorded per device to avoid repeating them when only email needs a retry. Already-read and blocked conversations do not send alerts.
+
+The Edge Function calls the server-only `/api/community?action=new-message-email` gateway, reusing Vercel's existing `RESEND_API_KEY`; it does not require exporting that secret to Supabase or adding a Vercel function. The gateway authenticates the Supabase service-role key, looks up the saved recipient rather than accepting a client-selected email address, rechecks read state/cooldown, and sends from `ArkCards <messages@arkcards.com>`. Ensure the `arkcards.com` sender domain is verified in Resend. The Vercel gateway and Edge Function must use the same project's service-role key.
+
+Deployment configuration (never use `VITE_` for these secrets):
+
+- Supabase Edge Function secrets: `MESSAGE_NOTIFICATION_SECRET` (random shared webhook secret), `APNS_TEAM_ID`, `APNS_KEY_ID`, and `APNS_PRIVATE_KEY` (APNs-enabled P8 key, not an assumed Sign in with Apple key). Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+- Supabase Vault: `message_notification_url` = `https://<project-ref>.supabase.co/functions/v1/notify-new-message`; `message_notification_secret` must equal the Edge Function webhook secret.
+- Deploy with `npx supabase functions deploy notify-new-message --use-api`. JWT gateway verification is disabled for this function because SQL dispatch authenticates using `x-notification-secret`; unauthenticated requests are rejected by the handler.
+- The migration installs an immediate `pg_net` wake-up and a `pg_cron` retry sweep every minute. Provider failures never roll back saved messages. Inspect `message_notifications.last_error`, pending jobs, Edge Function logs, and cron run history for delivery problems. Retries use capped exponential backoff; neither APNs acceptance nor Resend acceptance guarantees final user delivery.
+
+Validation:
+
+- `npm test` includes notification lifecycle, payment-host spoofing, email gateway authorization/idempotency, and APNs payload/signature tests.
+- `npx supabase db query --remote --yes --file supabase/tests/message_notifications.sql` uses synthetic fixtures inside a transaction and rolls them all back, including HTTP wake-ups. It checks recipient RLS, read boundaries, blocked visibility, cooldown expiry/retries, token reassignment, free prices, and payment URL enforcement.
+- For a real-device release check, enable Push Notifications for `com.arkcards.app` in the Apple Developer portal and refresh the signing profile if necessary. Install an Archive/TestFlight build, test locked/background/foreground/cold-start notification taps, verify badge clearing after reading, and repeat with push denied and on the web to check email delivery. Physical APNs delivery requires the APNs secrets and appropriate provisioning.
+- Build and sync locally with `npm run build && npx cap sync ios`, then resolve Swift packages in Xcode before going offline. Keep the existing app ID, signing team, StoreKit product, and local-web-bundle configuration. Do not stage local `project.pbxproj` changes. Cached Swift packages and a valid cached signing profile are required for an offline signed Archive.
+
+Batch fixes and verification before **one commit and one `git push origin main`**; avoid incremental deployments against the Vercel Hobby daily limit.
 
 ### Report and block menus
 

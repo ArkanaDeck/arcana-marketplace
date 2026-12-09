@@ -6,6 +6,7 @@ import { MainLayout } from './main-layout';
 import { RealtimeErrorBoundary } from './realtime-error-boundary';
 import { installNativeApiRouting } from './lib/native-api-routing';
 import { installIosKeyboardZoomReset } from './lib/ios-keyboard-zoom-reset';
+import { MessageNotifications } from './message-notifications';
 
 installNativeApiRouting();
 installIosKeyboardZoomReset();
@@ -21,7 +22,7 @@ root.render(
     <React.StrictMode>
         <HelmetProvider>
             <RealtimeErrorBoundary>
-                <MainLayout />
+                <MessageNotifications><MainLayout /></MessageNotifications>
             </RealtimeErrorBoundary>
         </HelmetProvider>
     </React.StrictMode>

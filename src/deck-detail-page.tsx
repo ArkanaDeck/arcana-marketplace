@@ -10,7 +10,7 @@ type DeckDetailPageProps = { listingId: string; onBack: () => void; isNativeApp:
 const deckPath = (listingId: string) => `/decks/${encodeURIComponent(listingId)}`;
 
 const listingPriceLabel = (listing: MarketplaceListing) =>
-    listing.listingType === 'sale' ? `For sale - £${listing.price.toFixed(2)}` : listing.listingType === 'swap' ? 'Open to swap' : 'Free to a good home';
+    listing.listingType === 'sale' ? `For sale - £${listing.price.toFixed(2)}` : listing.listingType === 'swap' ? 'Open to swap' : 'FREE - Free to a good home';
 
 export type DeckMetadata = { title: string; description: string; path: string };
 

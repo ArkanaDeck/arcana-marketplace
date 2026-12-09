@@ -1,6 +1,6 @@
 import React from 'react';
 import { INBOX_SIGN_IN_MESSAGE, loadDashboardConversations, type DashboardConversation } from './lib/dashboard-chat';
-import { supabase } from './lib/supabase';
+import { getSupabaseSession, supabase } from './lib/supabase';
 
 export const ConversationsInbox: React.FC<{ onBack: () => void; isNativeApp: boolean }> = ({ onBack, isNativeApp }) => {
     const [conversations, setConversations] = React.useState<DashboardConversation[]>([]);
@@ -21,11 +21,20 @@ export const ConversationsInbox: React.FC<{ onBack: () => void; isNativeApp: boo
 
     React.useEffect(() => {
         const refresh = () => setRefreshCount((current) => current + 1);
+        let active = true;
         window.addEventListener('focus', refresh);
         const channel = supabase?.channel('inbox:messages')
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, refresh)
-            .subscribe();
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, refresh);
+        if (channel && supabase) {
+            const client = supabase;
+            void getSupabaseSession().then(async (session) => {
+                if (!active || !session) return;
+                await client.realtime.setAuth(session.access_token);
+                if (active) channel.subscribe((state) => { if (state === 'SUBSCRIBED') refresh(); });
+            }).catch((error: unknown) => { if (active) setStatus(error instanceof Error ? error.message : 'Unable to start live inbox updates.'); });
+        }
         return () => {
+            active = false;
             window.removeEventListener('focus', refresh);
             if (channel) void channel.unsubscribe();
         };

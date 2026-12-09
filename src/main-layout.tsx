@@ -29,6 +29,8 @@ import { DeckDetailPage, generateMetadata, type DeckMetadata } from './deck-deta
 import { NativeScreenShell } from './native-screen-shell';
 import { ResetPasswordPage } from './reset-password-page';
 import { getStandardContentLinkError } from './lib/content-filter';
+import { isValidListingPrice } from './lib/listing-price';
+import { MessageNavLink } from './message-notifications';
 
 type DeckListing = MarketplaceListing;
 type PendingListingDraft = {
@@ -683,7 +685,7 @@ export const MainLayout: React.FC = () => {
             return;
         }
         const parsedPrice = listingType === 'sale' ? Number(deckPrice) : 0;
-        if (Number.isNaN(parsedPrice) || parsedPrice <= 0) {
+        if (!isValidListingPrice(parsedPrice, listingType)) {
             alert('Please enter a valid price greater than zero.');
             return;
         }
@@ -1426,7 +1428,7 @@ export const MainLayout: React.FC = () => {
                             )}
                             {!isNestedNativeView && (
                                 <div className="native-header-actions">
-                                    <a className="native-header-action" href="/messages" aria-label="Messages">💬</a>
+                                    <MessageNavLink className="native-header-action">💬</MessageNavLink>
                                     <button type="button" className="native-header-action" onClick={() => setActiveView('Help')} aria-label="Help and FAQ">?</button>
                                     <button
                                         type="button"
@@ -1483,7 +1485,7 @@ export const MainLayout: React.FC = () => {
                             <div className={`mobile-nav-panel${isMobileMenuOpen ? ' is-open' : ''}`}>
                                 <nav className="nav-links" aria-label="Main navigation" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                     <button className={`nav-btn ${activeView === 'Listings' ? 'active' : ''}`} onClick={() => setActiveView('Listings')}>Marketplace</button>
-                                    <a className="nav-btn" href="/messages">Messages</a>
+                                    <MessageNavLink className="nav-btn">Messages</MessageNavLink>
                                     {ESCROW_LEGACY_ENABLED && <button type="button" className="basket-btn basket-btn--nav" onClick={() => setActiveView('Checkout')}>Basket <span>{basket.length}</span></button>}
                                 </nav>
                                 <div className="auth-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -1562,7 +1564,7 @@ export const MainLayout: React.FC = () => {
                                                         <div className="mini-listing-copy">
                                                             <h3>{listing.name}</h3>
                                                             <span className={`mini-listing-badge mini-listing-badge--${listing.listingType}`}>
-                                                                {listing.listingType === 'sale' ? `£${listing.price.toFixed(2)}` : listing.listingType === 'swap' ? 'Swap' : 'Free'}
+                                                                {listing.listingType === 'sale' ? `£${listing.price.toFixed(2)}` : listing.listingType === 'swap' ? 'Swap' : 'FREE'}
                                                             </span>
                                                             <span className="mini-listing-location">Direct with seller</span>
                                                         </div>
@@ -1665,7 +1667,7 @@ export const MainLayout: React.FC = () => {
                                         </details>}
                                         <details open style={{ overflow: 'hidden', border: '1px solid rgba(88, 28, 135, 0.18)', borderRadius: '12px', background: '#faf5ff' }}>
                                             <summary style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '18px', padding: '18px 20px', color: '#581c87', cursor: 'pointer' }}>
-                                                <span><strong>Direct Payment Link</strong><small>Paste your own Stripe Payment Link, PayPal.me, or Revolut link. Buyers pay you directly \u2014 Arkana never touches the money.</small></span>
+                                                <span><strong>Direct Payment Link</strong><small>Use Stripe, PayPal, Wise, Revolut, Monzo, or your verified store checkout link. Buyers pay you directly.</small></span>
                                                 <span style={{ flex: '0 0 auto', borderRadius: '999px', background: directPaymentLinkInput ? '#f3e8ff' : '#f4f4f5', color: directPaymentLinkInput ? '#7e22ce' : '#71717a', fontSize: '0.7rem', fontWeight: 800, padding: '6px 9px' }}>{directPaymentLinkInput ? 'Linked' : 'Not linked'}</span>
                                             </summary>
                                             {directPaymentLinkInput && !isEditingDirectPaymentLink ? (
@@ -1854,14 +1856,14 @@ export const MainLayout: React.FC = () => {
                                 <>
                                     {filteredListings.some((item) => item.listingType !== 'free') && (
                                         <div className="listings-live-grid listings-live-grid--paid">
-                                            {filteredListings.filter((item) => item.listingType !== 'free').map((item) => <ProductListingCard key={item.id} item={item} inBasket={basket.some((basketItem) => basketItem.id === item.id)} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} directPaymentLink={sellerDirectPaymentLinks[item.sellerId]} onView={setViewingListing} onAddToBasket={handleAddToBasket} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} onRequireSignIn={handleRequireSignIn} />)}
+                                            {filteredListings.filter((item) => item.listingType !== 'free').map((item) => <ProductListingCard key={item.id} item={item} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} onView={setViewingListing} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} />)}
                                         </div>
                                     )}
                                     {filteredListings.some((item) => item.listingType === 'free') && (
                                         <>
                                             <h3 className="listings-tier-heading">Free to a good home</h3>
                                             <div className="listings-live-grid listings-live-grid--free">
-                                                {filteredListings.filter((item) => item.listingType === 'free').map((item) => <ProductListingCard key={item.id} item={item} inBasket={basket.some((basketItem) => basketItem.id === item.id)} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} directPaymentLink={sellerDirectPaymentLinks[item.sellerId]} onView={setViewingListing} onAddToBasket={handleAddToBasket} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} onRequireSignIn={handleRequireSignIn} />)}
+                                                {filteredListings.filter((item) => item.listingType === 'free').map((item) => <ProductListingCard key={item.id} item={item} currentUserId={session?.user.id ?? null} canConfirmOrderAccepted={buyerSoldListingIds.has(item.id)} onView={setViewingListing} onEdit={handleStartEdit} onDelete={handleDelete} onConfirmOrderAccepted={handleConfirmOrderAccepted} />)}
                                             </div>
                                         </>
                                     )}
@@ -1894,7 +1896,7 @@ export const MainLayout: React.FC = () => {
                                 )}
                                 {viewingListing.status === 'sold'
                                     ? <div className="listing-sold-badge bg-red-600 text-white font-bold text-center px-4 py-2 rounded-md uppercase tracking-wider">SOLD</div>
-                                    : <span className={`listing-type-badge listing-type-badge--${viewingListing.listingType}`}>{viewingListing.listingType === 'sale' ? `For sale - £${viewingListing.price.toFixed(2)}` : viewingListing.listingType === 'swap' ? 'Open to swap' : 'Free to a good home'}</span>}
+                                    : <span className={`listing-type-badge listing-type-badge--${viewingListing.listingType}`}>{viewingListing.listingType === 'sale' ? `For sale - £${viewingListing.price.toFixed(2)}` : viewingListing.listingType === 'swap' ? 'Open to swap' : 'FREE - Free to a good home'}</span>}
                                 <p>Condition: {viewingListing.condition}{viewingListing.freeDelivery ? ' · Free delivery' : ''}</p>
                                 {viewingListing.description && <p className="listing-description">{viewingListing.description}</p>}
                                 {viewingListing.externalStoreUrl && !isIosApp() && <a className="seller-profile-link" href={viewingListing.externalStoreUrl} target="_blank" rel="noopener noreferrer nofollow">Visit seller's web store</a>}
@@ -2442,14 +2444,6 @@ const ImagePreviewGrid: React.FC<{ previews: string[]; processingCount: number; 
     );
 };
 
-const ImageLightbox: React.FC<{ src: string; alt: string; onClose: () => void }> = ({ src, alt, onClose }) => createPortal(
-    <div className="image-lightbox listing-image-frame" role="dialog" aria-modal="true" aria-label="Enlarged listing image" onClick={onClose}>
-        <button type="button" className="image-lightbox__close" aria-label="Close enlarged image" onClick={onClose}>×</button>
-        <img src={src} alt={alt} className="object-contain object-center mx-auto block" onClick={(event) => event.stopPropagation()} />
-    </div>,
-    document.body,
-);
-
 // Thrown by openDashboardChat when there is no session; used to route the user to sign in.
 const SIGN_IN_REQUIRED_MESSAGE = 'Sign in to message this seller.';
 
@@ -2483,65 +2477,39 @@ const PayOrMessageButton: React.FC<{ listingId: string; sellerId: string; listin
     return <DirectPaymentAction listingTitle={listingTitle} directPaymentLink={directPaymentLink} onChat={startChat} isStartingChat={isStartingChat} />;
 };
 
-const ProductListingCard: React.FC<{ item: DeckListing; inBasket: boolean; currentUserId: string | null; canConfirmOrderAccepted: boolean; directPaymentLink?: string | null; onView: (item: DeckListing) => void; onAddToBasket: (item: DeckListing) => void; onEdit: (item: DeckListing) => void; onDelete: (id: string) => void; onConfirmOrderAccepted: (id: string) => Promise<void>; onRequireSignIn: () => void }> = ({ item, inBasket, currentUserId, canConfirmOrderAccepted, directPaymentLink, onView, onAddToBasket, onEdit, onDelete, onConfirmOrderAccepted, onRequireSignIn }) => {
-    const [currentImgIdx, setCurrentImgIdx] = useState(0);
-    const [isMagnified, setIsMagnified] = useState(false);
+const ProductListingCard: React.FC<{ item: DeckListing; currentUserId: string | null; canConfirmOrderAccepted: boolean; onView: (item: DeckListing) => void; onEdit: (item: DeckListing) => void; onDelete: (id: string) => void; onConfirmOrderAccepted: (id: string) => Promise<void> }> = ({ item, currentUserId, canConfirmOrderAccepted, onView, onEdit, onDelete, onConfirmOrderAccepted }) => {
     const images = item.images;
     const isOwner = item.sellerId === currentUserId;
 
-    const changeImage = (event: React.MouseEvent<HTMLButtonElement>, direction: number) => {
-        event.preventDefault();
-        event.stopPropagation();
-        setCurrentImgIdx((index) => (index + direction + images.length) % images.length);
-    };
-
-    return <div className={`live-product-card flex flex-col ${item.listingType === 'free' ? 'card-free-tier' : 'card-paid-tier'}`} role="button" tabIndex={0} onClick={() => onView(item)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onView(item); } }}>
-        <div className="product-image-box product-image-box--carousel listing-image-frame relative w-full aspect-[3/4] max-h-[320px] overflow-hidden bg-slate-50 rounded-xl" style={{ maxWidth: '500px', marginInline: 'auto', aspectRatio: '3 / 4', maxHeight: '320px' }}>
+    return <article className="live-product-card compact-product-card" onClick={() => onView(item)}>
+        <div className="compact-product-card__image listing-image-frame aspect-square">
             {!isOwner && <CommunitySafetyActions placement="card" targetType="listing" targetId={item.id} targetLabel="this seller" blockedUserId={item.sellerId} reportContext={`Listing: ${item.name}\nSeller ID: ${item.sellerId}`} />}
-            {images.length > 0 ? <button type="button" className="listing-carousel__image listing-image-frame" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setIsMagnified(true); }} aria-label={`Magnify image ${currentImgIdx + 1} of ${item.name}`}><img src={images[currentImgIdx]} alt={`${item.name} photo ${currentImgIdx + 1}`} className="absolute inset-0 w-full h-full object-cover object-center mx-auto block" /></button> : <span className="default-card-emoji">🎴</span>}
-            {images.length > 1 && <><button type="button" className="listing-carousel__nav listing-carousel__nav--previous" aria-label="Previous image" onClick={(event) => changeImage(event, -1)}>‹</button><button type="button" className="listing-carousel__nav listing-carousel__nav--next" aria-label="Next image" onClick={(event) => changeImage(event, 1)}>›</button></>}
-            {item.isPremium && item.externalStoreUrl && !isIosApp() ? (
-                <button
-                    type="button"
-                    className="premium-watermark"
-                    aria-label={`Premium listing – visit the seller's web store for ${item.name}`}
-                    onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        window.open(item.externalStoreUrl, '_blank', 'noopener,noreferrer');
-                    }}
-                >
-                    Premium · Visit store ↗
-                </button>
-            ) : <PremiumBadge listing={item} />}
+            <button type="button" className="compact-product-card__open" aria-label={`View ${item.name}`}>
+                {images[0] || item.image ? <img src={images[0] || item.image} alt={item.name} loading="lazy" className="object-cover object-center" /> : <span className="default-card-emoji">🎴</span>}
+            </button>
+            <PremiumBadge listing={item} />
         </div>
-        <div className="product-details flex flex-col min-h-[180px]">
-            <h4 className="deck-title">{(item.sellerIsPremium ?? item.isPremium) && <span className="premium-dot" role="img" aria-label="Premium listing" title="Premium listing" />}{item.name}</h4>
-            <a className="seller-profile-link" href={`/app/profile/${encodeURIComponent(item.sellerId)}`} onClick={(event) => event.stopPropagation()}>View seller profile</a>
-            {item.externalStoreUrl && !isIosApp() && <a className="seller-profile-link" href={item.externalStoreUrl} target="_blank" rel="noopener noreferrer nofollow" onClick={(event) => event.stopPropagation()}>Visit seller's web store</a>}
+        <div className="compact-product-card__details">
+            <button type="button" className="compact-product-card__title line-clamp-2">{(item.sellerIsPremium ?? item.isPremium) && <span className="premium-dot" role="img" aria-label="Premium listing" />}{item.name}</button>
             {item.status === 'sold'
-                ? <div className="listing-sold-badge bg-red-600 text-white font-bold text-center px-4 py-2 rounded-md uppercase tracking-wider">SOLD</div>
-                : <span className={`listing-type-badge listing-type-badge--${item.listingType}`}>{item.listingType === 'sale' ? `For sale - £${item.price.toFixed(2)}` : item.listingType === 'swap' ? 'Open to swap' : 'Free to a good home'}</span>}
+                ? <span className="listing-type-badge">SOLD</span>
+                : <span className="listing-type-badge">{item.listingType === 'sale' ? `£${item.price.toFixed(2)}` : item.listingType === 'swap' ? 'Swap' : 'FREE'}</span>}
+            <span className="compact-product-card__condition">{item.condition} · Direct with seller</span>
             {item.reviewStatus === 'pending_review' && <span className="listing-type-badge listing-type-badge--pending">Pending review</span>}
-            {item.description && <p className="listing-description deck-description">{item.description}</p>}
             {item.status === 'sold' && canConfirmOrderAccepted && (
                 <div className="buyer-order-acceptance" onClick={(event) => event.stopPropagation()}>
                     <span>Item marked as sold. Have you safely received your deck?</span>
                     <button type="button" onClick={(event) => { event.stopPropagation(); void onConfirmOrderAccepted(item.id); }}>Confirm Order Accepted</button>
                 </div>
             )}
-            {item.status === 'active' && <div className="product-footer">
-                <PayOrMessageButton listingId={item.id} sellerId={item.sellerId} listingTitle={item.name} listingType={item.listingType} directPaymentLink={directPaymentLink} onRequireSignIn={onRequireSignIn} />
-                {isOwner && (
+            {item.status === 'active' && isOwner && <div className="product-footer">
                     <div className="flex gap-2 w-full border-t border-gray-100 mt-3 pt-3">
                         <button className="edit-btn flex-1" onClick={(event) => { event.stopPropagation(); onEdit(item); }}>✏️ Edit</button>
                         <button className="delete-btn flex-1" onClick={(event) => { event.stopPropagation(); onDelete(item.id); }}>🗑️ Delete</button>
                     </div>
-                )}
             </div>}
         </div>
-        {isMagnified && images[currentImgIdx] && <ImageLightbox src={images[currentImgIdx]} alt={`${item.name} photo ${currentImgIdx + 1}`} onClose={() => setIsMagnified(false)} />}
-    </div>;
+    </article>;
 };
 
 // ========================================================

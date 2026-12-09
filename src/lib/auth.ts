@@ -1,6 +1,7 @@
 import { assertSupabaseConfigured, getSupabaseSession, supabase } from './supabase';
 import { Capacitor } from '@capacitor/core';
 import { requestAppleRevocationCode } from './apple-auth';
+import { unregisterNativePush } from './native-push';
 
 export async function signInWithEmail(email: string, password: string) {
     const normalizedEmail = email.trim();
@@ -87,6 +88,7 @@ export async function updatePassword(newPassword: string) {
 
 export async function signOut() {
     assertSupabaseConfigured();
+    await unregisterNativePush();
     const { error } = await supabase!.auth.signOut();
     if (error) {
         throw new Error(error.message || 'Unable to sign out.');

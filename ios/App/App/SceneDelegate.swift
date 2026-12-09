@@ -30,6 +30,16 @@ final class ArkCardsBridgeViewController: CAPBridgeViewController, WKScriptMessa
         bridge?.webView?.configuration.userContentController.add(self, name: sessionTokenMessageName)
         bridge?.webView?.configuration.userContentController.add(self, name: appleSignInMessageName)
         bridge?.webView?.configuration.userContentController.add(self, name: purchaseMessageName)
+        #if DEBUG
+        let pushEnvironment = "sandbox"
+        #else
+        let pushEnvironment = "production"
+        #endif
+        let pushBootstrap = WKUserScript(
+            source: "window.arkCardsPushEnvironment = '\(pushEnvironment)';",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true
+        )
+        bridge?.webView?.configuration.userContentController.addUserScript(pushBootstrap)
         listenForTransactionUpdates()
         if let webView = bridge?.webView {
             observedWebView = webView
@@ -140,6 +150,10 @@ final class ArkCardsBridgeViewController: CAPBridgeViewController, WKScriptMessa
         }
 
         DispatchQueue.main.async { [weak self] in
+            if message.name == self?.sessionMessageName,
+               let unreadCount = payload["unreadCount"] as? Int {
+                UIApplication.shared.applicationIconBadgeNumber = max(0, unreadCount)
+            }
             if message.name == self?.sessionMessageName,
                let authenticated = payload["authenticated"] as? Bool {
                 self?.isAuthenticated = authenticated

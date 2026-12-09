@@ -1,4 +1,5 @@
 import { getSupabaseSession, supabase } from './supabase';
+import { isAllowedPaymentLink } from './payment-link';
 
 // Requirement 2 backend: persists the seller's own external checkout link (Stripe Payment Link,
 // PayPal.me, Revolut, etc.) to their profile row.
@@ -9,11 +10,20 @@ export async function saveDirectPaymentLink(link: string): Promise<void> {
 
     const trimmed = link.trim();
     if (trimmed) {
-        try {
-            const url = new URL(trimmed);
-            if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid payment link.');
-        } catch {
-            throw new Error('Enter a valid HTTPS payment link without embedded credentials.');
+        if (!isAllowedPaymentLink(trimmed)) {
+            const { data: profile, error: profileError } = await supabase.from('public_profiles')
+                .select('website_url').eq('id', session.user.id).maybeSingle();
+            if (profileError) throw new Error(profileError.message || 'Unable to verify your store link.');
+            const { data: listings, error: listingError } = await supabase.from('listings')
+                .select('external_store_url').eq('seller_id', session.user.id)
+                .eq('review_status', 'approved').eq('external_link_active', true)
+                .gt('external_link_expires_at', new Date().toISOString());
+            if (listingError) throw new Error(listingError.message || 'Unable to verify your store link.');
+            const verified = [profile?.website_url, ...(listings || []).map((listing) => listing.external_store_url)]
+                .filter((url): url is string => typeof url === 'string' && Boolean(url));
+            if (!isAllowedPaymentLink(trimmed, verified)) {
+                throw new Error('Use an HTTPS Stripe, PayPal, Wise, Revolut, Monzo, or verified store checkout link.');
+            }
         }
     }
 
