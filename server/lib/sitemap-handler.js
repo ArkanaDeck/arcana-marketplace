@@ -16,6 +16,7 @@ function urlEntry(loc, lastmod, changefreq, priority) {
 export function buildSitemapXml(listings, now = new Date()) {
     const entries = [
         urlEntry(`${SITE_URL}/`, now.toISOString(), 'daily', '1.0'),
+        urlEntry(`${SITE_URL}/marketplace`, now.toISOString(), 'daily', '0.9'),
         ...listings.map((listing) => urlEntry(`${SITE_URL}/decks/${encodeURIComponent(listing.id)}`, listing.created_at, 'weekly', '0.8')),
     ];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join('')}</urlset>\n`;

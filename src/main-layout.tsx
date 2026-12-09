@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import type { Session } from '@supabase/supabase-js';
 import { QRCodeSVG } from 'qrcode.react';
 import { getProductionChecklist } from './production-checklist';
-import { Seo } from './seo';
+import { MARKETPLACE_TITLE, Seo } from './seo';
 import { HomeIntro } from './home-intro';
 import { PremiumBadge } from './premium-badge';
 import { clearPremiumDraft, compressImageFile, confirmOrderAccepted, confirmPremiumListing, deleteListing, loadBuyerSoldListingIds, loadListings, mapListing, MAX_LISTING_IMAGES, MIN_LISTING_IMAGES, readPremiumDraft, updateListing, publishListingBundle, type DeckCondition, type ListingRow, type MarketplaceListing } from './lib/listings';
@@ -87,9 +87,14 @@ const NATIVE_VIEW_TITLES: Record<string, string> = {
     Production: 'Production',
 };
 
+const MARKETPLACE_PATH_PATTERN = /^\/marketplace\/?$/;
+
 export const MainLayout: React.FC = () => {
     const runtimeConfig = getRuntimeConfig();
-    const [activeView, setActiveView] = useState(() => (/^\/(login|signin)\/?$/.test(window.location.pathname) ? 'Account' : 'Home'));
+    const [activeView, setActiveView] = useState(() => {
+        if (/^\/(login|signin)\/?$/.test(window.location.pathname)) return 'Account';
+        return MARKETPLACE_PATH_PATTERN.test(window.location.pathname) ? 'Listings' : 'Home';
+    });
     const [redirectPath, setRedirectPath] = useState<string | null>(null);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isDeletingAccount, setIsDeletingAccount] = useState(false);
@@ -179,6 +184,13 @@ export const MainLayout: React.FC = () => {
         window.addEventListener('popstate', handleHistoryBack);
         return () => window.removeEventListener('popstate', handleHistoryBack);
     }, [resetStoreLink]);
+
+    // Keep a /marketplace URL from reopening the listings view after the user navigates elsewhere.
+    useEffect(() => {
+        if (activeView !== 'Listings' && MARKETPLACE_PATH_PATTERN.test(window.location.pathname)) {
+            window.history.replaceState({}, '', '/');
+        }
+    }, [activeView]);
 
     // Checkout Flow States
     const [selectedItem, setSelectedItem] = useState<DeckListing | null>(null);
@@ -1304,9 +1316,10 @@ export const MainLayout: React.FC = () => {
 
     const isNestedNativeView = isNativeApp && !NATIVE_ROOT_VIEWS.includes(activeView);
     const nativeScreenTitle = activeView === 'Sell' && editModeData ? 'Edit Listing' : NATIVE_VIEW_TITLES[activeView] || 'Arkana';
+    const isMarketplacePage = activeView === 'Listings';
     const noticeTitle = viewingListing?.name?.trim()
         ? `${viewingListing.name.trim()} | ArkCards`
-        : undefined;
+        : isMarketplacePage ? MARKETPLACE_TITLE : undefined;
     const noticeDescription = viewingListing?.description?.trim().slice(0, 150)
         || undefined;
 
@@ -1381,7 +1394,7 @@ export const MainLayout: React.FC = () => {
 
     return (
         <div className={`container${isNativeApp ? ' app-container' : ''}`}>
-            <Seo title={noticeTitle} description={noticeDescription} />
+            <Seo title={noticeTitle} description={noticeDescription} path={isMarketplacePage ? '/marketplace' : '/'} />
             {isNativeApp && (
                 <div hidden aria-hidden="true">
                     {isAuthenticated && session?.user ? <>

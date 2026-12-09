@@ -2,6 +2,7 @@ import { Helmet } from 'react-helmet-async';
 
 const SITE_URL = 'https://arkcards.com';
 export const DEFAULT_TITLE = 'ArkCards | Tarot & Oracle Card Marketplace';
+export const MARKETPLACE_TITLE = 'Browse Tarot & Oracle Decks | ArkCards Marketplace';
 export const DEFAULT_DESCRIPTION = 'Buy, sell, swap, or give away tarot, oracle, and Lenormand decks on ArkCards. Browse community listings, list for free, and contact sellers directly.';
 
 const structuredData = {

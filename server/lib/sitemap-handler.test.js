@@ -23,9 +23,10 @@ function mockClient(pages) {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('sitemap handler', () => {
-    it('escapes listing ids and includes the homepage', () => {
+    it('escapes listing ids and includes the homepage and marketplace', () => {
         const xml = buildSitemapXml([{ id: 'a&b', created_at: '2026-12-01T00:00:00Z' }], new Date('2026-12-09T00:00:00Z'));
         expect(xml).toContain('<loc>https://arkcards.com/</loc>');
+        expect(xml).toContain('<loc>https://arkcards.com/marketplace</loc>');
         expect(xml).toContain('<loc>https://arkcards.com/decks/a%26b</loc><lastmod>2026-12-01T00:00:00.000Z</lastmod>');
     });
 
@@ -38,7 +39,7 @@ describe('sitemap handler', () => {
         await createSitemapHandler(() => client)({ method: 'GET' }, res);
         expect(res.statusCode).toBe(200);
         expect(res.headers['content-type']).toBe('application/xml; charset=utf-8');
-        expect(res.body.match(/<url>/g)).toHaveLength(1002);
+        expect(res.body.match(/<url>/g)).toHaveLength(1003);
         expect(res.body).toContain('<loc>https://arkcards.com/decks/deck-last</loc><changefreq>');
         expect(calls).toEqual(expect.arrayContaining([['status', 'active'], ['is_active', true], ['review_status', 'approved']]));
     });
