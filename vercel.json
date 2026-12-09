@@ -141,6 +141,10 @@
       "destination": "/api/community?action=report"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/community?action=sitemap"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

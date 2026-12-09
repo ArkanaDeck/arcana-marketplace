@@ -1569,7 +1569,6 @@ export const MainLayout: React.FC = () => {
                                                             <span className="mini-listing-location">Direct with seller</span>
                                                         </div>
                                                     </button>
-                                                    {listing.sellerId !== session?.user.id && <CommunitySafetyActions placement="card" targetType="listing" targetId={listing.id} targetLabel="this seller" blockedUserId={listing.sellerId} reportContext={`Listing: ${listing.name}\nSeller ID: ${listing.sellerId}`} />}
                                                 </div>
                                             ))}
                                         </div>
@@ -2483,7 +2482,6 @@ const ProductListingCard: React.FC<{ item: DeckListing; currentUserId: string | 
 
     return <article className="live-product-card compact-product-card" onClick={() => onView(item)}>
         <div className="compact-product-card__image listing-image-frame aspect-square">
-            {!isOwner && <CommunitySafetyActions placement="card" targetType="listing" targetId={item.id} targetLabel="this seller" blockedUserId={item.sellerId} reportContext={`Listing: ${item.name}\nSeller ID: ${item.sellerId}`} />}
             <button type="button" className="compact-product-card__open" aria-label={`View ${item.name}`}>
                 {images[0] || item.image ? <img src={images[0] || item.image} alt={item.name} loading="lazy" className="object-cover object-center" /> : <span className="default-card-emoji">🎴</span>}
             </button>
