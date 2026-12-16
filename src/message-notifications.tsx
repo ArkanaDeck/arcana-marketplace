@@ -1,5 +1,6 @@
 import React from 'react';
 import { getSupabaseSession, supabase } from './lib/supabase';
+import { MESSAGE_ALERT_DISCONNECTED, startMessageAlertRealtime } from './lib/message-alert-realtime';
 import { conversationPath, type MessageAlert } from './lib/message-notifications';
 import { setNativeMessageBadge, startNativePush } from './lib/native-push';
 
@@ -17,6 +18,7 @@ export const MessageNotifications: React.FC<{ children: React.ReactNode }> = ({ 
     const [count, setCount] = React.useState(0);
     const [toast, setToast] = React.useState<{ chatId: string; text: string } | null>(null);
     const [status, setStatus] = React.useState<string | null>(null);
+    const [disconnected, setDisconnected] = React.useState(false);
 
     React.useEffect(() => {
         if (!supabase) return;
@@ -34,6 +36,7 @@ export const MessageNotifications: React.FC<{ children: React.ReactNode }> = ({ 
         setCount(0);
         setToast(null);
         setStatus(null);
+        setDisconnected(false);
         if (!supabase || !userId) {
             setNativeMessageBadge(0);
             return;
@@ -80,27 +83,14 @@ export const MessageNotifications: React.FC<{ children: React.ReactNode }> = ({ 
             if (active) setToast({ chatId: alert.chat_id, text: data.text?.slice(0, 120) || 'You have a new message.' });
         };
         const safeRefresh = () => { void refresh().catch(reportError); };
-        const channel = client.channel(`message-alerts:${userId}`)
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'message_notifications', filter: `recipient_id=eq.${userId}` },
-                (payload) => { void receive(payload.new as MessageAlert).catch(reportError); })
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'message_notifications', filter: `recipient_id=eq.${userId}` }, safeRefresh);
-        void getSupabaseSession().then(async (session) => {
-            if (!active || session?.user.id !== userId) return;
-            await client.realtime.setAuth(session.access_token);
-            if (!active) return;
-            channel.subscribe((state) => {
-                if (state === 'SUBSCRIBED') {
-                    setStatus((current) => current?.startsWith('Live message alerts disconnected') ? null : current);
-                    safeRefresh();
-                }
-                if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') reportError('Live message alerts disconnected. Retrying; unread counts refresh automatically.');
-            });
-        }).catch(reportError);
+        const stopRealtime = startMessageAlertRealtime(client, userId, {
+            receive: (alert) => { void receive(alert).catch(reportError); },
+            refresh: safeRefresh,
+            showDisconnect: setDisconnected,
+        });
         const visibleRefresh = () => { if (document.visibilityState === 'visible') safeRefresh(); };
         window.addEventListener('focus', safeRefresh);
-        window.addEventListener('online', safeRefresh);
         window.addEventListener('arkana:messages-read', safeRefresh);
-        document.addEventListener('visibilitychange', visibleRefresh);
         const interval = window.setInterval(visibleRefresh, 30000);
         safeRefresh();
         const pushAbort = new AbortController();
@@ -113,10 +103,8 @@ export const MessageNotifications: React.FC<{ children: React.ReactNode }> = ({ 
             pushAbort.abort();
             window.clearInterval(interval);
             window.removeEventListener('focus', safeRefresh);
-            window.removeEventListener('online', safeRefresh);
             window.removeEventListener('arkana:messages-read', safeRefresh);
-            document.removeEventListener('visibilitychange', visibleRefresh);
-            void client.removeChannel(channel);
+            stopRealtime();
             void pushCleanup.then((cleanup) => cleanup()).catch((error: unknown) => console.error('[arkana:push-cleanup]', error));
         };
     }, [userId]);
@@ -133,8 +121,11 @@ export const MessageNotifications: React.FC<{ children: React.ReactNode }> = ({ 
             <a href={conversationPath(toast.chatId) || '/messages'}><strong>New message</strong><span>{toast.text}</span><span>Tap to reply</span></a>
             <button type="button" onClick={() => setToast(null)} aria-label="Dismiss message notification">×</button>
         </aside>}
-        {status && <aside className="message-notification-status" role="alert">
-            <span>{status}</span><button type="button" onClick={() => setStatus(null)} aria-label="Dismiss notification status">×</button>
+        {(status || disconnected) && <aside className="message-notification-status" role="alert">
+            <span>{status || MESSAGE_ALERT_DISCONNECTED}</span><button type="button" onClick={() => {
+                if (status) setStatus(null);
+                else setDisconnected(false);
+            }} aria-label="Dismiss notification status">×</button>
         </aside>}
     </UnreadCount.Provider>;
 };

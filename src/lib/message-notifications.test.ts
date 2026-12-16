@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createClient, REALTIME_SUBSCRIBE_STATES, type RealtimeChannel, type Session } from '@supabase/supabase-js';
 import { isValidListingPrice } from './listing-price';
+import { startMessageAlertRealtime } from './message-alert-realtime';
 import { conversationPath, markConversationRead, mergeMessages } from './message-notifications';
 import { buildMessageEmail, createApnsJwt, sendApplePush, sendMessageEmailViaGateway } from '../../supabase/functions/notify-new-message/delivery';
 
@@ -53,6 +55,114 @@ describe('message reconciliation and acknowledgement', () => {
         expect(mocks.rpc).toHaveBeenCalledTimes(2);
         expect(mocks.rpc.mock.calls.map(([, args]) => args.p_message_ids).flat()).toEqual(ids);
     });
+});
+
+describe('message alert reconnects', () => {
+    const { SUBSCRIBED, CHANNEL_ERROR, CLOSED, TIMED_OUT } = REALTIME_SUBSCRIBE_STATES;
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    function setup(pathname = '/messages') {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const client = createClient('https://example.test', 'test-key', {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+        const session: Session = {
+            access_token: 'initial-token', refresh_token: 'refresh', expires_in: 3600, token_type: 'bearer',
+            user: { id: 'recipient', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' },
+        };
+        const getSession = vi.spyOn(client.auth, 'getSession').mockResolvedValue({ data: { session }, error: null });
+        const setAuth = vi.spyOn(client.realtime, 'setAuth').mockResolvedValue();
+        const removeChannel = vi.spyOn(client, 'removeChannel');
+        const callbacks: NonNullable<Parameters<RealtimeChannel['subscribe']>[0]>[] = [];
+        const createChannel = client.channel.bind(client);
+        const channel = vi.spyOn(client, 'channel').mockImplementation((topic) => {
+            const result = createChannel(topic);
+            vi.spyOn(result, 'subscribe').mockImplementation((callback) => {
+                if (callback) callbacks.push(callback);
+                return result;
+            });
+            return result;
+        });
+        const page = Object.assign(new EventTarget(), { location: { pathname } });
+        const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+        vi.stubGlobal('window', page);
+        vi.stubGlobal('document', doc);
+        const showDisconnect = vi.fn();
+        const refresh = vi.fn();
+        const stop = startMessageAlertRealtime(client, 'recipient', { receive: vi.fn(), refresh, showDisconnect });
+        return { client, getSession, session, setAuth, removeChannel, channel, callbacks, page, doc, showDisconnect, refresh, stop };
+    }
+
+    it('sets fresh auth before joining on foreground and online, and replaces the old channel', async () => {
+        const { client, getSession, session, setAuth, removeChannel, channel, callbacks, page, doc, refresh, stop } = setup();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(setAuth).toHaveBeenLastCalledWith('initial-token');
+        expect(setAuth.mock.invocationCallOrder[0]).toBeLessThan(channel.mock.invocationCallOrder[0]);
+        callbacks[0](SUBSCRIBED);
+
+        getSession.mockResolvedValue({ data: { session: { ...session, access_token: 'foreground-token' } }, error: null });
+        doc.dispatchEvent(new Event('visibilitychange'));
+        page.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(setAuth).toHaveBeenLastCalledWith('foreground-token');
+        expect(removeChannel).toHaveBeenCalledTimes(1);
+        expect(removeChannel.mock.invocationCallOrder[0]).toBeLessThan(channel.mock.invocationCallOrder[1]);
+        expect(callbacks).toHaveLength(2);
+        expect(client.getChannels()).toHaveLength(1);
+        callbacks[1](SUBSCRIBED);
+        expect(refresh).toHaveBeenCalled();
+
+        getSession.mockResolvedValue({ data: { session: { ...session, access_token: 'online-token' } }, error: null });
+        page.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(setAuth).toHaveBeenLastCalledWith('online-token');
+        expect(client.getChannels()).toHaveLength(1);
+        stop();
+        await vi.advanceTimersByTimeAsync(0);
+        page.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(8000);
+        expect(client.getChannels()).toHaveLength(0);
+        expect(getSession).toHaveBeenCalledTimes(3);
+    });
+
+    it('shows a persistent disconnect at eight seconds, but not a transient one', async () => {
+        const { callbacks, showDisconnect, stop } = setup('/app/messages/');
+        await vi.advanceTimersByTimeAsync(0);
+        callbacks[0](SUBSCRIBED);
+        callbacks[0](CHANNEL_ERROR);
+        await vi.advanceTimersByTimeAsync(4000);
+        callbacks[0](SUBSCRIBED);
+        await vi.advanceTimersByTimeAsync(8000);
+        expect(showDisconnect).not.toHaveBeenCalledWith(true);
+
+        callbacks[0](CLOSED);
+        await vi.advanceTimersByTimeAsync(7999);
+        expect(showDisconnect).not.toHaveBeenCalledWith(true);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(showDisconnect).toHaveBeenLastCalledWith(true);
+        callbacks[1](SUBSCRIBED);
+        expect(showDisconnect).toHaveBeenLastCalledWith(false);
+        stop();
+    });
+
+    it.each([['/marketplace', 'visible'], ['/messages', 'hidden']])(
+        'suppresses disconnect warnings on %s when %s',
+        async (path, visibility) => {
+            const { callbacks, doc, showDisconnect, stop } = setup(path);
+            await vi.advanceTimersByTimeAsync(0);
+            doc.visibilityState = visibility;
+            doc.dispatchEvent(new Event('visibilitychange'));
+            await vi.advanceTimersByTimeAsync(0);
+            callbacks[callbacks.length - 1](TIMED_OUT);
+            await vi.advanceTimersByTimeAsync(16000);
+            expect(showDisconnect).not.toHaveBeenCalledWith(true);
+            stop();
+        },
+    );
 });
 
 const details = { senderName: '<Buyer>', listingTitle: 'Tarot & Oracle', preview: '<img src=x onerror=alert(1)>', chatId };
